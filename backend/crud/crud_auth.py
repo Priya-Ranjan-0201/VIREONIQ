@@ -52,3 +52,29 @@ async def log_audit_event(db: AsyncSession, user_id: uuid.UUID, action: str, ip_
     db.add(db_obj)
     await db.flush()
     return db_obj
+
+
+async def get_user_sessions(db: AsyncSession, user_id: uuid.UUID) -> list[Session]:
+    stmt = select(Session).where(Session.user_id == user_id).order_by(Session.created_at.desc())
+    res = await db.execute(stmt)
+    return list(res.scalars().all())
+
+
+async def delete_session(db: AsyncSession, user_id: uuid.UUID, session_id: uuid.UUID) -> bool:
+    stmt = select(Session).where(Session.id == session_id, Session.user_id == user_id)
+    res = await db.execute(stmt)
+    sess = res.scalar_one_or_none()
+    if sess:
+        await db.delete(sess)
+        await db.flush()
+        return True
+    return False
+
+
+async def get_user_login_history(db: AsyncSession, user_id: uuid.UUID, limit: int = 50) -> list[AuditLog]:
+    stmt = select(AuditLog).where(
+        AuditLog.user_id == user_id,
+        AuditLog.action.like("LOGIN%")
+    ).order_by(AuditLog.created_at.desc()).limit(limit)
+    res = await db.execute(stmt)
+    return list(res.scalars().all())

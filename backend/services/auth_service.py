@@ -29,6 +29,14 @@ ALLOWED_SELF_REGISTRATION_ROLES = {"user", "student", "candidate"}
 
 
 async def register_user(db: AsyncSession, obj_in: UserRegisterRequest, ip_address: str = None, user_agent: str = None):
+    if settings.INVITE_ONLY_SIGNUP:
+        invite = (getattr(obj_in, "invite_code", None) or "").strip()
+        if invite not in settings.VALID_INVITE_CODES:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Registration is currently invite-only. Please provide a valid invite code or join the waitlist.",
+            )
+
     requested_role = (obj_in.role_name or "User").strip()
     if requested_role.lower() not in ALLOWED_SELF_REGISTRATION_ROLES:
         await crud_auth.log_audit_event(
@@ -447,3 +455,38 @@ async def disable_mfa(db: AsyncSession, user: User, password: str, code: str) ->
     await redis_client.delete(f"user_mfa:{user.id}")
     await redis_client.delete(f"user_mfa_enabled:{user.id}")
     return {"status": "success", "message": "MFA has been disabled."}
+
+
+async def list_user_sessions(db: AsyncSession, user_id: uuid.UUID):
+    sessions = await crud_auth.get_user_sessions(db, user_id=user_id)
+    return [
+        {
+            "id": str(s.id),
+            "ip_address": s.ip_address,
+            "user_agent": s.user_agent,
+            "created_at": s.created_at.isoformat() if s.created_at else None,
+            "last_active_at": s.last_active_at.isoformat() if s.last_active_at else None,
+        }
+        for s in sessions
+    ]
+
+
+async def revoke_user_session(db: AsyncSession, user_id: uuid.UUID, session_id: uuid.UUID) -> bool:
+    success = await crud_auth.delete_session(db, user_id=user_id, session_id=session_id)
+    if not success:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found or already revoked.")
+    return True
+
+
+async def get_user_login_history(db: AsyncSession, user_id: uuid.UUID, limit: int = 50):
+    logs = await crud_auth.get_user_login_history(db, user_id=user_id, limit=limit)
+    return [
+        {
+            "id": str(log.id),
+            "action": log.action,
+            "ip_address": log.ip_address,
+            "user_agent": log.user_agent,
+            "created_at": log.created_at.isoformat() if log.created_at else None,
+        }
+        for log in logs
+    ]

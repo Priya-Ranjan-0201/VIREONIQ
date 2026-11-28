@@ -220,6 +220,20 @@ async def delete_user_account(user_id: uuid.UUID, db: AsyncSession) -> Dict[str,
     for s in (await db.execute(skills_stmt)).scalars().all():
         await db.delete(s)
 
+    # Clean cascading of resumes, sessions, and refresh tokens
+    from db.models import Resume, Session as UserSession, RefreshToken
+    resume_stmt = select(Resume).where(Resume.user_id == user_id)
+    for r in (await db.execute(resume_stmt)).scalars().all():
+        await db.delete(r)
+
+    sess_stmt = select(UserSession).where(UserSession.user_id == user_id)
+    for sess in (await db.execute(sess_stmt)).scalars().all():
+        await db.delete(sess)
+
+    ref_stmt = select(RefreshToken).where(RefreshToken.user_id == user_id)
+    for ref in (await db.execute(ref_stmt)).scalars().all():
+        await db.delete(ref)
+
     await db.delete(user)
     await db.commit()
 

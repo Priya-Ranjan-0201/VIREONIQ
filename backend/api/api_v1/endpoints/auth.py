@@ -1,3 +1,4 @@
+import uuid
 from fastapi import APIRouter, Depends, status, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from core.config import settings
@@ -7,7 +8,8 @@ from schemas.auth import (
     UserRegisterRequest, LoginRequest, TokenResponse, UserResponse,
     VerifyEmailRequest, ResendVerificationRequest, ForgotPasswordRequest,
     ResetPasswordRequest, MessageResponse,
-    MFASetupResponse, MFAEnableRequest, MFAEnableResponse, MFAVerifyRequest, MFADisableRequest
+    MFASetupResponse, MFAEnableRequest, MFAEnableResponse, MFAVerifyRequest, MFADisableRequest,
+    SessionInfoResponse, LoginHistoryResponse
 )
 from services import auth_service
 from api import deps
@@ -286,3 +288,35 @@ async def mfa_disable_endpoint(
     db: AsyncSession = Depends(get_db),
 ):
     return await auth_service.disable_mfa(db, current_user, payload.password, payload.code)
+
+
+@router.get("/sessions", response_model=list[SessionInfoResponse])
+@limiter.limit("20/minute")
+async def list_sessions_endpoint(
+    request: Request,
+    current_user: User = Depends(deps.get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await auth_service.list_user_sessions(db, current_user.id)
+
+
+@router.delete("/sessions/{session_id}", response_model=MessageResponse)
+@limiter.limit("10/minute")
+async def revoke_session_endpoint(
+    request: Request,
+    session_id: uuid.UUID,
+    current_user: User = Depends(deps.get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await auth_service.revoke_user_session(db, current_user.id, session_id)
+    return {"status": "success", "message": "Session revoked successfully."}
+
+
+@router.get("/login-history", response_model=list[LoginHistoryResponse])
+@limiter.limit("20/minute")
+async def get_login_history_endpoint(
+    request: Request,
+    current_user: User = Depends(deps.get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await auth_service.get_user_login_history(db, current_user.id)
