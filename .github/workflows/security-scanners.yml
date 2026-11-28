@@ -28,7 +28,7 @@ jobs:
           fetch-depth: 0
 
       - name: Run Gitleaks secret scan
-        uses: gitleaks/gitleaks-action@e8932470c1ae3554e207936a28cefb5876fe6b2a # v2.3.8
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -192,7 +192,7 @@ jobs:
             --suppress-health-check all || true
 
       - name: Run OWASP ZAP Baseline Scan
-        uses: zaproxy/action-baseline@b573a436531518f8d6896e38bfa79f04523fa0f4 # v0.14.0
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
         with:
           target: 'http://127.0.0.1:8000/api/v1/'
           fail_action: false
