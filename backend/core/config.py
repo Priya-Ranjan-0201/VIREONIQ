@@ -114,6 +114,7 @@ class Settings(BaseSettings):
     # Judge0 (code execution sandbox)
     JUDGE0_API_URL: Optional[str] = None
     JUDGE0_API_KEY: Optional[str] = None
+    ENABLE_SERVER_CODE_EXECUTION: bool = True
 
     # GitHub integration
     GITHUB_TOKEN: Optional[str] = None
