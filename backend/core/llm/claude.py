@@ -1,8 +1,13 @@
 import json
 import logging
 from typing import List, Dict, Any, Optional
-from anthropic import AsyncAnthropic
-from anthropic.types import MessageParam, TextBlock
+try:
+    from anthropic import AsyncAnthropic
+    from anthropic.types import MessageParam, TextBlock
+except ImportError:
+    AsyncAnthropic = None  # type: ignore
+    MessageParam = Any  # type: ignore
+    TextBlock = Any  # type: ignore
 from core.llm.base import BaseLLMProvider
 from core.config import settings
 
@@ -11,6 +16,8 @@ logger = logging.getLogger(__name__)
 
 class ClaudeProvider(BaseLLMProvider):
     def __init__(self, api_key: str, model: Optional[str] = None):
+        if AsyncAnthropic is None:
+            raise ImportError("The 'anthropic' package is not installed. Please install anthropic to use ClaudeProvider.")
         self.api_key = api_key
         self.client = AsyncAnthropic(api_key=api_key)
         default_model = getattr(settings, "CLAUDE_MODEL", None) or "claude-3-7-sonnet-20250219"

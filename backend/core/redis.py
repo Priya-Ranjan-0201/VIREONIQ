@@ -30,6 +30,11 @@ class SafeRedis:
         except Exception as e:
             logger.warning("redis_init_failed", error=str(e), fallback="in_memory")
             self._disabled_until = time.monotonic() + self._retry_cooldown
+            if settings.is_production:
+                raise ConnectionError(
+                    f"Redis initialization failed in production: {e}. "
+                    "Silent in-memory mock fallback is forbidden."
+                )
 
     @property
     def _is_temporarily_disabled(self) -> bool:
@@ -50,6 +55,11 @@ class SafeRedis:
             retry_in_seconds=self._retry_cooldown,
         )
         self._disabled_until = time.monotonic() + self._retry_cooldown
+        if settings.is_production:
+            raise ConnectionError(
+                f"Redis connection failed during '{operation}' in production: {err}. "
+                "Silent in-memory mock fallback is forbidden."
+            )
 
     def _purge_if_expired(self, name: str) -> None:
         exp = self._fallback_expiry.get(name)

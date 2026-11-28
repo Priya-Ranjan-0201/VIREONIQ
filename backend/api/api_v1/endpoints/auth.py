@@ -11,10 +11,12 @@ from schemas.auth import (
 from services import auth_service
 from api import deps
 from db.models import User
+from core.rate_limit import limiter
 
 router = APIRouter()
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit("5/minute")
 async def register(
     request: Request,
     user_in: UserRegisterRequest,
@@ -26,6 +28,7 @@ async def register(
     return user
 
 @router.post("/login", response_model=TokenResponse)
+@limiter.limit("5/minute")
 async def login(
     request: Request,
     response: Response,
@@ -37,6 +40,14 @@ async def login(
     
     auth_data = await auth_service.authenticate(db, login_in, ip_address, user_agent)
     
+    response.set_cookie(
+        key="access_token",
+        value=auth_data["access_token"],
+        httponly=True,
+        secure=settings.is_production,
+        samesite="lax",
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    )
     response.set_cookie(
         key="refresh_token",
         value=auth_data["refresh_token"],
@@ -54,6 +65,7 @@ async def login(
 
 
 @router.post("/refresh", response_model=TokenResponse)
+@limiter.limit("30/minute")
 async def refresh_token_endpoint(
     request: Request,
     response: Response,
@@ -65,6 +77,14 @@ async def refresh_token_endpoint(
 
     auth_data = await auth_service.refresh_session(db, refresh_cookie, ip_address, user_agent)
 
+    response.set_cookie(
+        key="access_token",
+        value=auth_data["access_token"],
+        httponly=True,
+        secure=settings.is_production,
+        samesite="lax",
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    )
     response.set_cookie(
         key="refresh_token",
         value=auth_data["refresh_token"],
@@ -92,12 +112,18 @@ async def logout(
     ip_address = request.client.host if request.client else None
     user_agent = request.headers.get('user-agent')
     
-    token = await deps.oauth2_scheme(request)
-    payload = decode_token(token)
-    access_jti = payload.get("jti")
+    token = await deps.oauth2_scheme_optional(request) or request.cookies.get("access_token")
+    access_jti = None
+    if token:
+        try:
+            payload = decode_token(token)
+            access_jti = payload.get("jti")
+        except Exception:
+            pass
     
     await auth_service.logout(db, current_user.id, access_jti, refresh_token, ip_address, user_agent)
     
+    response.delete_cookie("access_token")
     response.delete_cookie("refresh_token")
     return {"message": "Successfully logged out"}
 
@@ -109,6 +135,7 @@ async def get_me(
 
 
 @router.post("/verify-email", response_model=MessageResponse)
+@limiter.limit("10/minute")
 async def verify_email_endpoint(
     request: Request,
     payload: VerifyEmailRequest,
@@ -121,6 +148,7 @@ async def verify_email_endpoint(
 
 
 @router.post("/resend-verification", response_model=MessageResponse)
+@limiter.limit("3/hour")
 async def resend_verification_endpoint(
     request: Request,
     payload: ResendVerificationRequest,
@@ -133,6 +161,7 @@ async def resend_verification_endpoint(
 
 
 @router.post("/forgot-password", response_model=MessageResponse)
+@limiter.limit("3/hour")
 async def forgot_password_endpoint(
     request: Request,
     payload: ForgotPasswordRequest,
@@ -145,6 +174,7 @@ async def forgot_password_endpoint(
 
 
 @router.post("/reset-password", response_model=MessageResponse)
+@limiter.limit("5/hour")
 async def reset_password_endpoint(
     request: Request,
     payload: ResetPasswordRequest,
@@ -157,6 +187,7 @@ async def reset_password_endpoint(
 
 
 @router.delete("/me", response_model=MessageResponse)
+@limiter.limit("5/hour")
 async def delete_me_endpoint(
     request: Request,
     response: Response,

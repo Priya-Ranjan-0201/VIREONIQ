@@ -2,11 +2,13 @@
 Resume Builder API Endpoints — AI-powered resume generation, parsing, MNC optimization, and real-time ATS scoring.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from api.deps import get_db, get_current_active_user, get_optional_current_user
 from db.models import User
 from services import resume_builder_service
+from services.resume_service import read_and_validate_file_stream
+from core.rate_limit import limiter
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
 
@@ -72,7 +74,9 @@ async def parse_resume_text(
 
 
 @router.post("/parse-file")
+@limiter.limit("10/minute")
 async def parse_resume_file(
+    request: Request,
     file: UploadFile = File(...),
     target_role: str = Form("Software Engineer"),
     current_user: User = Depends(get_current_active_user)
@@ -80,14 +84,7 @@ async def parse_resume_file(
     """
     Upload a PDF or DOCX file to extract structured fields and compute baseline ATS score.
     """
-    file_bytes = await file.read()
-    if len(file_bytes) > 5 * 1024 * 1024:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="File size exceeds the 5MB limit."
-        )
-
-    mime = file.content_type
+    file_bytes, mime = await read_and_validate_file_stream(file)
     try:
         return await resume_builder_service.parse_and_extract_resume(
             file_bytes=file_bytes,

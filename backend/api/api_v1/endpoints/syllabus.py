@@ -1,8 +1,16 @@
 from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, status
 from typing import Dict, Any
-import pypdf
 import io
-import magic
+
+try:
+    import pypdf
+except ImportError:
+    pypdf = None  # type: ignore
+
+try:
+    import magic
+except ImportError:
+    magic = None  # type: ignore
 
 from db.models import User
 from api import deps

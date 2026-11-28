@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import APIRouter, Depends, UploadFile, File, Form
+from fastapi import APIRouter, Depends, UploadFile, File, Form, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from db.session import get_db
 from schemas.resume import ResumeUploadResponse, ResumeHistoryResponse
@@ -7,11 +7,14 @@ from services import resume_service
 from api import deps
 from db.models import User
 from crud import crud_resume
+from core.rate_limit import limiter
 
 router = APIRouter()
 
 @router.post("/upload", response_model=List[ResumeUploadResponse])
+@limiter.limit("10/minute")
 async def upload_resume(
+    request: Request,
     file: UploadFile = File(...),
     target_role: str = Form(...),
     current_user: User = Depends(deps.get_current_active_user),
