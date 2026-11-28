@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     )
     JWT_PRIVATE_KEY: Optional[str] = None
     JWT_PUBLIC_KEY: Optional[str] = None
+    JWT_PREVIOUS_PUBLIC_KEY: Optional[str] = None
+    JWT_PREVIOUS_PUBLIC_KEY_PATH: Optional[str] = None
 
     # PostgreSQL
     POSTGRES_USER: str = "postgres"
