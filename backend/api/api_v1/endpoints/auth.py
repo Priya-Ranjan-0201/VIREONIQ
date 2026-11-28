@@ -6,7 +6,8 @@ from db.session import get_db
 from schemas.auth import (
     UserRegisterRequest, LoginRequest, TokenResponse, UserResponse,
     VerifyEmailRequest, ResendVerificationRequest, ForgotPasswordRequest,
-    ResetPasswordRequest, MessageResponse
+    ResetPasswordRequest, MessageResponse,
+    MFASetupResponse, MFAEnableRequest, MFAEnableResponse, MFAVerifyRequest, MFADisableRequest
 )
 from services import auth_service
 from api import deps
@@ -40,6 +41,15 @@ async def login(
     
     auth_data = await auth_service.authenticate(db, login_in, ip_address, user_agent)
     
+    if auth_data.get("mfa_required"):
+        return {
+            "access_token": "",
+            "token_type": "bearer",
+            "expires_in": auth_data.get("expires_in", 300),
+            "mfa_required": True,
+            "mfa_token": auth_data.get("mfa_token"),
+        }
+
     response.set_cookie(
         key="access_token",
         value=auth_data["access_token"],
@@ -207,3 +217,72 @@ async def delete_me_endpoint(
     )
     response.delete_cookie("refresh_token")
     return {"message": "Account deleted successfully and all sessions revoked.", "status": "success"}
+
+
+@router.post("/mfa/setup", response_model=MFASetupResponse)
+@limiter.limit("5/minute")
+async def mfa_setup_endpoint(
+    request: Request,
+    current_user: User = Depends(deps.get_current_active_user),
+):
+    return await auth_service.setup_mfa(current_user.id, current_user.email)
+
+
+@router.post("/mfa/enable", response_model=MFAEnableResponse)
+@limiter.limit("5/minute")
+async def mfa_enable_endpoint(
+    request: Request,
+    payload: MFAEnableRequest,
+    current_user: User = Depends(deps.get_current_active_user),
+):
+    return await auth_service.enable_mfa(current_user.id, payload.code)
+
+
+@router.post("/mfa/verify", response_model=TokenResponse)
+@limiter.limit("10/minute")
+async def mfa_verify_endpoint(
+    request: Request,
+    response: Response,
+    payload: MFAVerifyRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    ip_address = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    auth_data = await auth_service.verify_mfa_challenge(
+        db, payload.mfa_token, payload.code, ip_address, user_agent
+    )
+    
+    response.set_cookie(
+        key="access_token",
+        value=auth_data["access_token"],
+        httponly=True,
+        secure=settings.is_production,
+        samesite="lax",
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    )
+    response.set_cookie(
+        key="refresh_token",
+        value=auth_data["refresh_token"],
+        httponly=True,
+        secure=settings.is_production,
+        samesite="lax",
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+    )
+    
+    return {
+        "access_token": auth_data["access_token"],
+        "token_type": auth_data["token_type"],
+        "expires_in": auth_data["expires_in"],
+        "mfa_required": False,
+    }
+
+
+@router.post("/mfa/disable", response_model=MessageResponse)
+@limiter.limit("5/minute")
+async def mfa_disable_endpoint(
+    request: Request,
+    payload: MFADisableRequest,
+    current_user: User = Depends(deps.get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await auth_service.disable_mfa(db, current_user, payload.password, payload.code)
