@@ -5,30 +5,47 @@ import docx
 
 logger = logging.getLogger(__name__)
 
+MAX_PDF_PAGES = 50
+MAX_EXTRACTED_CHARS = 250_000
+
 def parse_pdf(file_bytes: bytes) -> str:
     """
-    Robust multi-engine PDF text extractor with fallback.
+    Robust multi-engine PDF text extractor with fallback and decompression/resource bomb protections.
     """
     text = ""
     # 1. Primary: PyMuPDF (fitz)
     try:
         with fitz.open(stream=file_bytes, filetype="pdf") as doc:
+            if len(doc) > MAX_PDF_PAGES:
+                raise ValueError(f"PDF exceeds maximum page limit of {MAX_PDF_PAGES} pages (got {len(doc)} pages).")
             for page in doc:
                 text += page.get_text() + "\n"
+                if len(text) > MAX_EXTRACTED_CHARS:
+                    text = text[:MAX_EXTRACTED_CHARS]
+                    break
     except Exception as e:
         logger.warning(f"PyMuPDF failed to parse PDF: {e}")
+        if "exceeds maximum page limit" in str(e):
+            raise e
 
     # 2. Secondary fallback: pypdf if text is empty
     if not text.strip():
         try:
             import pypdf
             reader = pypdf.PdfReader(io.BytesIO(file_bytes))
+            if len(reader.pages) > MAX_PDF_PAGES:
+                raise ValueError(f"PDF exceeds maximum page limit of {MAX_PDF_PAGES} pages (got {len(reader.pages)} pages).")
             for page in reader.pages:
                 extracted = page.extract_text()
                 if extracted:
                     text += extracted + "\n"
+                    if len(text) > MAX_EXTRACTED_CHARS:
+                        text = text[:MAX_EXTRACTED_CHARS]
+                        break
         except Exception as e:
             logger.warning(f"pypdf fallback failed: {e}")
+            if "exceeds maximum page limit" in str(e):
+                raise e
 
     # 3. Tertiary fallback: raw printable text recovery
     if not text.strip():

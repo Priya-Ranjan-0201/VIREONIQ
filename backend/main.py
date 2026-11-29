@@ -112,19 +112,21 @@ app.add_middleware(SlowAPIMiddleware)
 # ─── Global Error Handling ────────────────────
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
+    request_id = getattr(request.state, "request_id", None) or os.urandom(8).hex()
     logger.exception(
         "unhandled_exception",
         path=request.url.path,
         method=request.method,
-        error=str(exc),
+        request_id=request_id,
+        error=str(exc) if not settings.is_production else "masked_in_production",
     )
     return JSONResponse(
         status_code=500,
         content={
-            "error": "InternalServerError",
-            "message": "An internal error occurred.",
-            "path": request.url.path,
-            "status": "error"
+            "status": "error",
+            "code": "INTERNAL_SERVER_ERROR",
+            "message": "An internal error occurred. Please contact support with the request ID." if settings.is_production else f"Internal error: {str(exc)}",
+            "request_id": request_id,
         }
     )
 

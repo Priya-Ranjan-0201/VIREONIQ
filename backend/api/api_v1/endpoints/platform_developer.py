@@ -108,6 +108,14 @@ async def create_webhook_subscription(
     current_user: User = Depends(get_current_active_user)
 ) -> Dict[str, Any]:
     """Creates a new webhook subscription with generated HMAC secret token."""
+    from core.ssrf import validate_url_against_ssrf
+    is_valid, error_msg = validate_url_against_ssrf(target_url)
+    if not is_valid:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid webhook target_url (SSRF protection): {error_msg}"
+        )
+
     secret_token = f"whsec_{uuid.uuid4().hex}"
     sub = WebhookSubscription(
         tenant_id=current_user.id,
