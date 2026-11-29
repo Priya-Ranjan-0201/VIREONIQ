@@ -61,6 +61,10 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
   },
+  build: {
+    sourcemap: false, // Security: Never leak source maps in production releases
+    chunkSizeWarningLimit: 1200,
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
