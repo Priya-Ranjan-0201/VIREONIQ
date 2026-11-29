@@ -16,6 +16,7 @@ class UserRegisterRequest(BaseModel):
     email: EmailStr
     password: str
     role_name: str = "User"
+    invite_code: Optional[str] = None
 
 class UserResponse(BaseModel):
     id: UUID4
@@ -68,3 +69,19 @@ class MFAVerifyRequest(BaseModel):
 class MFADisableRequest(BaseModel):
     password: str = Field(..., description="Current password to confirm disabling MFA")
     code: str = Field(..., description="6-digit TOTP code or backup code")
+
+
+class SessionInfoResponse(BaseModel):
+    id: str
+    ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+    created_at: Optional[str] = None
+    last_active_at: Optional[str] = None
+
+
+class LoginHistoryResponse(BaseModel):
+    id: str
+    action: str
+    ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+    created_at: Optional[str] = None

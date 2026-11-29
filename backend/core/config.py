@@ -118,6 +118,11 @@ class Settings(BaseSettings):
     JUDGE0_API_KEY: Optional[str] = None
     ENABLE_SERVER_CODE_EXECUTION: bool = True
 
+    # Platform feature & access flags
+    MAINTENANCE_MODE: bool = False
+    INVITE_ONLY_SIGNUP: bool = False
+    VALID_INVITE_CODES: List[str] = ["VIREONIQ-BETA-2026", "EARLY-ACCESS-VIP"]
+
     # GitHub integration
     GITHUB_TOKEN: Optional[str] = None
 

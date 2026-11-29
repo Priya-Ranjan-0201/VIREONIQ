@@ -181,6 +181,23 @@ async def remove_trailing_slash(request: Request, call_next):
         request.scope["raw_path"] = normalized.encode("utf-8")
     return await call_next(request)
 
+# 5. Maintenance Mode Middleware
+@app.middleware("http")
+async def check_maintenance_mode(request: Request, call_next):
+    if getattr(settings, "MAINTENANCE_MODE", False):
+        allowed_paths = {"/", "/health", "/metrics", "/docs", "/redoc"}
+        path = request.scope.get("path", "")
+        if path not in allowed_paths and not path.startswith("/uploads"):
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "status": "error",
+                    "code": "MAINTENANCE_MODE",
+                    "message": "VIREONIQ is currently undergoing maintenance. Please try again later.",
+                },
+            )
+    return await call_next(request)
+
 # ─── Static Files (Public Offline Bundles Only) ──
 os.makedirs(os.path.join("uploads", "offline-bundles"), exist_ok=True)
 app.mount(
