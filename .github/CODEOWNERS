@@ -1,0 +1,34 @@
+# VIREONIQ Code Owners Specification
+# Enforces mandatory review requirements for sensitive directories
+
+# Default fallthrough owner
+* @Priya-Ranjan-0201
+
+# Security & Cryptography Infrastructure
+/backend/core/security.py @Priya-Ranjan-0201
+/backend/core/rate_limit.py @Priya-Ranjan-0201
+/backend/core/proxy.py @Priya-Ranjan-0201
+/backend/core/ssrf.py @Priya-Ranjan-0201
+/backend/core/pii_redactor.py @Priya-Ranjan-0201
+/backend/core/json_security.py @Priya-Ranjan-0201
+/backend/core/mfa.py @Priya-Ranjan-0201
+
+# Authentication & Authorization Endpoints
+/backend/api/deps.py @Priya-Ranjan-0201
+/backend/api/api_v1/endpoints/auth.py @Priya-Ranjan-0201
+/backend/services/auth_service.py @Priya-Ranjan-0201
+
+# Database Models & Migrations
+/backend/db/ @Priya-Ranjan-0201
+/backend/alembic/ @Priya-Ranjan-0201
+
+# CI/CD Workflows & Deployment Manifests
+/.github/workflows/ @Priya-Ranjan-0201
+/deploy/ @Priya-Ranjan-0201
+/docker-compose*.yml @Priya-Ranjan-0201
+
+# Security Documentation & Compliance
+/docs/security/ @Priya-Ranjan-0201
+/docs/AI_SECURITY.md @Priya-Ranjan-0201
+/docs/SANDBOX_SECURITY.md @Priya-Ranjan-0201
+/docs/BROWSER_SECURITY.md @Priya-Ranjan-0201
