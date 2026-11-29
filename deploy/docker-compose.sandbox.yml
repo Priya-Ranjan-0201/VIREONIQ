@@ -1,0 +1,100 @@
+# =====================================================================
+# VIREONIQ Sandboxed Code Execution Cluster (Judge0 Isolated Spec)
+# Hardened against RCE, container escapes, crypto-mining, and local network pivot
+# =====================================================================
+version: "3.8"
+
+networks:
+  sandbox_isolated:
+    driver: bridge
+    internal: true  # NO internet access; cannot connect to public web or cloud metadata
+
+services:
+  judge0_server:
+    image: judge0/judge0:1.13.0
+    container_name: vireoniq_judge0_server
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    pids_limit: 128
+    mem_limit: 1024m
+    cpus: 1.0
+    environment:
+      - REDIS_HOST=judge0_redis
+      - REDIS_PORT=6379
+      - POSTGRES_HOST=judge0_db
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=judge0
+      - POSTGRES_USER=judge0
+      - POSTGRES_PASSWORD=${JUDGE0_DB_PASSWORD:-change_me_judge0_db}
+      - JUDGE0_HOMEPAGE=false
+      - MAINTENANCE_MODE=false
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    networks:
+      - sandbox_isolated
+
+  judge0_workers:
+    image: judge0/judge0:1.13.0
+    command: ["./scripts/workers"]
+    container_name: vireoniq_judge0_workers
+    restart: unless-stopped
+    privileged: false
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=unconfined  # Required by isolate
+    cap_drop:
+      - ALL
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 0.5
+    environment:
+      - REDIS_HOST=judge0_redis
+      - REDIS_PORT=6379
+    tmpfs:
+      - /tmp:rw,nosuid,size=128m
+      - /box:rw,nosuid,size=64m
+    networks:
+      - sandbox_isolated
+
+  judge0_db:
+    image: postgres:16-alpine
+    container_name: vireoniq_judge0_db
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - POSTGRES_DB=judge0
+      - POSTGRES_USER=judge0
+      - POSTGRES_PASSWORD=${JUDGE0_DB_PASSWORD:-change_me_judge0_db}
+    tmpfs:
+      - /var/run/postgresql:rw,noexec,nosuid,size=16m
+      - /tmp:rw,noexec,nosuid,size=16m
+    networks:
+      - sandbox_isolated
+
+  judge0_redis:
+    image: redis:7-alpine
+    container_name: vireoniq_judge0_redis
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    command: ["redis-server", "--appendonly", "no", "--save", ""]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    networks:
+      - sandbox_isolated
