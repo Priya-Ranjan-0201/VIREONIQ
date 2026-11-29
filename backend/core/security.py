@@ -5,7 +5,7 @@ from functools import lru_cache
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Union, Dict, Tuple
 
-from jose import jwt
+from jose import jwt, JWTError
 from passlib.context import CryptContext
 from passlib.exc import UnknownHashError
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -78,6 +78,19 @@ def get_public_key() -> bytes:
     return _load_keypair()[1]
 
 
+def get_previous_public_key() -> Optional[bytes]:
+    """Retrieve previous public key if defined for zero-downtime rotation."""
+    if settings.JWT_PREVIOUS_PUBLIC_KEY:
+        return settings.JWT_PREVIOUS_PUBLIC_KEY.encode("utf-8")
+    if settings.JWT_PREVIOUS_PUBLIC_KEY_PATH and os.path.exists(settings.JWT_PREVIOUS_PUBLIC_KEY_PATH):
+        try:
+            with open(settings.JWT_PREVIOUS_PUBLIC_KEY_PATH, "rb") as f:
+                return f.read()
+        except OSError:
+            pass
+    return None
+
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verify a plain text password against its Argon2id hash."""
     if not hashed_password or hashed_password.startswith("!"):
@@ -123,8 +136,17 @@ def create_refresh_token(subject: Union[str, Any], jti: str, expires_delta: Opti
 
 
 def decode_token(token: str) -> Dict[str, Any]:
-    """Decode and validate an RS256 signed JWT token using the public key."""
-    return jwt.decode(token, get_public_key(), algorithms=[settings.JWT_ALGORITHM])
+    """
+    Decode and validate an RS256 signed JWT token using the public key.
+    Supports zero-downtime key rotation by attempting validation with the previous public key if configured.
+    """
+    try:
+        return jwt.decode(token, get_public_key(), algorithms=[settings.JWT_ALGORITHM])
+    except (JWTError, Exception) as exc:
+        prev_key = get_previous_public_key()
+        if prev_key:
+            return jwt.decode(token, prev_key, algorithms=[settings.JWT_ALGORITHM])
+        raise exc
 
 
 def create_email_verification_token(subject: Union[str, Any], email: str) -> str:

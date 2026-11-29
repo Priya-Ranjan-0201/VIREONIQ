@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+# VIREONIQ Pre-Commit Hook: Reject commits containing secrets or high-entropy credentials
+python scripts/scan_secrets.py
