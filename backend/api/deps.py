@@ -81,6 +81,7 @@ async def get_current_user(
         user_id_str = payload.get("sub")
         jti = payload.get("jti")
         token_type = payload.get("type")
+        iat = payload.get("iat")
         
         if not isinstance(user_id_str, str) or not user_id_str or token_type != "access":
             raise credentials_exception
@@ -89,6 +90,16 @@ async def get_current_user(
             is_blacklisted = await redis_client.get(f"blacklist:{jti}")
             if is_blacklisted:
                 raise credentials_exception
+        
+        # Check if user has had all active sessions revoked
+        revoked_before_raw = await redis_client.get(f"user_session_revoked_before:{user_id_str}")
+        if revoked_before_raw:
+            try:
+                revoked_before = int(revoked_before_raw)
+                if iat is None or int(iat) <= revoked_before:
+                    raise credentials_exception
+            except (ValueError, TypeError):
+                pass
                 
         user_id = uuid.UUID(user_id_str)
     except (JWTError, ValueError):
@@ -132,6 +143,20 @@ async def get_current_faculty_or_admin(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied: Faculty or College Admin role required."
+        )
+    return current_user
+
+
+async def require_verified_email(
+    current_user: User = Depends(get_current_active_user)
+) -> User:
+    """
+    Enforces that the user has verified their email address before accessing sensitive resources.
+    """
+    if not (getattr(current_user, "is_email_verified", False) or getattr(current_user, "is_verified", False)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email verification required before accessing this sensitive operation."
         )
     return current_user
 

@@ -1,7 +1,16 @@
+import json
 import uuid
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.mfa import (
+    generate_totp_secret,
+    verify_totp_token,
+    get_provisioning_uri,
+    generate_backup_codes,
+    verify_and_burn_backup_code,
+)
 
 from core.security import (
     verify_password, create_access_token, create_refresh_token, decode_token,
@@ -11,6 +20,7 @@ from core.security import (
 )
 from core.redis import redis_client
 from core.config import settings
+from db.models import User, Role
 from crud import crud_user, crud_auth
 from schemas.auth import LoginRequest, UserRegisterRequest
 from jose import JWTError
@@ -59,6 +69,27 @@ async def authenticate(db: AsyncSession, obj_in: LoginRequest, ip_address: str =
     
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user")
+
+    role_name = ""
+    if getattr(user, "role_id", None):
+        role_obj = await db.get(Role, user.role_id)
+        if role_obj and role_obj.name:
+            role_name = role_obj.name.lower()
+
+    mfa_enabled = await redis_client.get(f"user_mfa_enabled:{user.id}")
+    # Enforce MFA challenge if user has enrolled MFA or is admin with active MFA
+    if mfa_enabled or (role_name in ["admin", "superadmin"] and await redis_client.get(f"user_mfa:{user.id}")):
+        from core.security import create_mfa_token
+        mfa_token = create_mfa_token(subject=user.id, email=user.email, role=role_name)
+        await crud_auth.log_audit_event(db, user_id=user.id, action="LOGIN_MFA_CHALLENGE", ip_address=ip_address, user_agent=user_agent)
+        return {
+            "access_token": "",
+            "refresh_token": "",
+            "token_type": "bearer",
+            "expires_in": 300,
+            "mfa_required": True,
+            "mfa_token": mfa_token,
+        }
 
     access_jti = str(uuid.uuid4())
     refresh_jti = str(uuid.uuid4())
@@ -196,6 +227,15 @@ async def request_password_reset(
             detail="Too many password reset requests. Please wait a minute before retrying.",
         )
 
+    # Per-email rate limit: max 3 requests per hour
+    email_clean = email.strip().lower()
+    email_rate_key = f"rate:forgot_pwd:email:{email_clean}"
+    if not await check_rate_limit(email_rate_key, max_requests=3, window_seconds=3600):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many password reset requests for this email. Please try again later.",
+        )
+
     user = await crud_user.get_user_by_email(db, email=email)
     token = None
     if user and user.is_active:
@@ -214,6 +254,7 @@ async def request_password_reset(
 async def reset_password(
     db: AsyncSession, token: str, new_password: str, ip_address: str = None, user_agent: str = None
 ) -> dict:
+    import time
     valid, err_msg = validate_password_complexity(new_password)
     if not valid:
         raise HTTPException(
@@ -249,6 +290,8 @@ async def reset_password(
 
     await redis_client.setex(used_key, 1800, "used")
     await crud_auth.revoke_all_user_refresh_tokens(db, user_id=user.id)
+    # Instant cluster-wide invalidation of all existing JWT sessions
+    await redis_client.setex(f"user_session_revoked_before:{user.id}", 86400 * 7, str(int(time.time())))
     await crud_auth.log_audit_event(
         db, user_id=user.id, action="PASSWORD_RESET_SUCCESS", ip_address=ip_address, user_agent=user_agent
     )
@@ -266,3 +309,141 @@ async def delete_user_account_session(
     if refresh_token:
         await crud_auth.revoke_refresh_token(db, token=refresh_token)
     return res
+
+
+async def setup_mfa(user_id: uuid.UUID, email: str) -> dict:
+    secret = generate_totp_secret()
+    # Cache pending secret for 10 minutes (600s)
+    await redis_client.setex(f"mfa_pending:{user_id}", 600, secret)
+    uri = get_provisioning_uri(secret, email)
+    return {"secret": secret, "otpauth_url": uri}
+
+
+async def enable_mfa(user_id: uuid.UUID, code: str) -> dict:
+    pending_secret = await redis_client.get(f"mfa_pending:{user_id}")
+    if not pending_secret:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No pending MFA setup found. Please initiate setup first."
+        )
+    
+    if not verify_totp_token(pending_secret, code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid 6-digit TOTP verification code."
+        )
+        
+    plain_codes, hashed_codes = generate_backup_codes(8)
+    mfa_payload = json.dumps({
+        "secret": pending_secret,
+        "backup_codes": hashed_codes
+    })
+    await redis_client.set(f"user_mfa:{user_id}", mfa_payload)
+    await redis_client.set(f"user_mfa_enabled:{user_id}", "true")
+    await redis_client.delete(f"mfa_pending:{user_id}")
+    
+    return {
+        "status": "success",
+        "message": "MFA has been successfully enabled.",
+        "backup_codes": plain_codes
+    }
+
+
+async def verify_mfa_challenge(
+    db: AsyncSession, mfa_token: str, code: str, ip_address: str = None, user_agent: str = None
+) -> dict:
+    from core.security import decode_mfa_token
+    try:
+        payload = decode_mfa_token(mfa_token)
+        user_id = uuid.UUID(payload["sub"])
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired MFA challenge token.")
+        
+    # Check rate limit / lockout: 5 attempts per 15 minutes (900s)
+    attempt_key = f"mfa_attempts:{user_id}"
+    attempts_raw = await redis_client.get(attempt_key)
+    attempts = int(attempts_raw) if attempts_raw else 0
+    if attempts >= 5:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed MFA attempts. Account temporarily locked out. Please retry in 15 minutes."
+        )
+        
+    user = await crud_user.get_user_by_id(db, user_id=user_id)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User account is inactive or not found.")
+        
+    mfa_data_raw = await redis_client.get(f"user_mfa:{user.id}")
+    if not mfa_data_raw:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="MFA credentials not enrolled for this account.")
+        
+    mfa_data = json.loads(mfa_data_raw)
+    secret = mfa_data.get("secret", "")
+    hashed_backup_codes = mfa_data.get("backup_codes", [])
+    
+    # 1. Try TOTP code
+    is_valid = verify_totp_token(secret, code)
+    
+    # 2. Try backup code if not matching TOTP
+    if not is_valid and hashed_backup_codes:
+        matched_backup, remaining_codes = verify_and_burn_backup_code(code, hashed_backup_codes)
+        if matched_backup:
+            is_valid = True
+            mfa_data["backup_codes"] = remaining_codes
+            await redis_client.set(f"user_mfa:{user.id}", json.dumps(mfa_data))
+            
+    if not is_valid:
+        new_attempts = attempts + 1
+        await redis_client.setex(attempt_key, 900, str(new_attempts))
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Invalid MFA code. {5 - new_attempts} attempt(s) remaining before temporary lockout."
+        )
+        
+    # Valid code: clear lockout counter
+    await redis_client.delete(attempt_key)
+    
+    access_jti = str(uuid.uuid4())
+    refresh_jti = str(uuid.uuid4())
+    access_token = create_access_token(subject=user.id, jti=access_jti)
+    expires_delta = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    refresh_token = create_refresh_token(subject=user.id, jti=refresh_jti, expires_delta=expires_delta)
+    
+    expires_at = datetime.now(timezone.utc) + expires_delta
+    await crud_auth.create_refresh_token(db, user_id=user.id, token=refresh_token, expires_at=expires_at)
+    await crud_auth.create_session(db, user_id=user.id, ip_address=ip_address, user_agent=user_agent)
+    await crud_auth.log_audit_event(db, user_id=user.id, action="LOGIN_MFA_SUCCESS", ip_address=ip_address, user_agent=user_agent)
+    
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+        "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        "mfa_required": False
+    }
+
+
+async def disable_mfa(db: AsyncSession, user: User, password: str, code: str) -> dict:
+    role_name = ""
+    if getattr(user, "role_id", None):
+        role_obj = await db.get(Role, user.role_id)
+        if role_obj and role_obj.name:
+            role_name = role_obj.name.lower()
+
+    if role_name in ["admin", "superadmin"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="MFA is mandatory for administrator accounts.")
+        
+    if not verify_password(password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect password.")
+        
+    mfa_data_raw = await redis_client.get(f"user_mfa:{user.id}")
+    if not mfa_data_raw:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="MFA is not currently enabled.")
+        
+    mfa_data = json.loads(mfa_data_raw)
+    if not verify_totp_token(mfa_data.get("secret", ""), code):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid 6-digit TOTP verification code.")
+        
+    await redis_client.delete(f"user_mfa:{user.id}")
+    await redis_client.delete(f"user_mfa_enabled:{user.id}")
+    return {"status": "success", "message": "MFA has been disabled."}

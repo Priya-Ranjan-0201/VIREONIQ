@@ -95,12 +95,19 @@ def get_password_hash(password: str) -> str:
 
 def create_access_token(subject: Union[str, Any], jti: str, expires_delta: Optional[timedelta] = None) -> str:
     """Create an RS256 signed JWT access token for a subject."""
+    now = datetime.now(timezone.utc)
     if expires_delta:
-        expire = datetime.now(timezone.utc) + expires_delta
+        expire = now + expires_delta
     else:
-        expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+        expire = now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
 
-    to_encode = {"exp": expire, "sub": str(subject), "jti": jti, "type": "access"}
+    to_encode = {
+        "iat": int(now.timestamp()),
+        "exp": expire,
+        "sub": str(subject),
+        "jti": jti,
+        "type": "access",
+    }
     return jwt.encode(to_encode, get_private_key(), algorithm=settings.JWT_ALGORITHM)
 
 
@@ -142,9 +149,11 @@ def decode_email_verification_token(token: str) -> Dict[str, Any]:
 
 
 def create_password_reset_token(subject: Union[str, Any], email: str) -> str:
-    """Create an RS256 signed JWT single-use password reset token (valid 30m)."""
-    expire = datetime.now(timezone.utc) + timedelta(minutes=30)
+    """Create an RS256 signed JWT single-use password reset token (valid 15m)."""
+    now = datetime.now(timezone.utc)
+    expire = now + timedelta(minutes=15)
     to_encode = {
+        "iat": int(now.timestamp()),
         "exp": expire,
         "sub": str(subject),
         "email": email,
@@ -159,6 +168,28 @@ def decode_password_reset_token(token: str) -> Dict[str, Any]:
     payload = decode_token(token)
     if payload.get("purpose") != "password_reset":
         raise ValueError("Invalid token purpose: expected password_reset")
+    return payload
+
+
+def create_mfa_token(subject: Union[str, Any], email: str, role: str) -> str:
+    """Create an RS256 signed ephemeral JWT token (valid 5m) for completing MFA challenge."""
+    expire = datetime.now(timezone.utc) + timedelta(minutes=5)
+    to_encode = {
+        "exp": expire,
+        "sub": str(subject),
+        "email": email,
+        "role": role,
+        "jti": str(uuid.uuid4()),
+        "purpose": "mfa_challenge"
+    }
+    return jwt.encode(to_encode, get_private_key(), algorithm=settings.JWT_ALGORITHM)
+
+
+def decode_mfa_token(token: str) -> Dict[str, Any]:
+    """Decode and validate an ephemeral MFA challenge token."""
+    payload = decode_token(token)
+    if payload.get("purpose") != "mfa_challenge":
+        raise ValueError("Invalid token purpose: expected mfa_challenge")
     return payload
 
 
