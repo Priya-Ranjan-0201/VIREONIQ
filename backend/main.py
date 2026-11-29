@@ -18,12 +18,10 @@ from core.config import settings
 from api.api_v1.router import api_router
 from core.logging import LoggingMiddleware
 from core.observability import ObservabilityMiddleware, metrics_registry
+from core.rate_limit import limiter, rate_limit_key_func, rate_limit_exceeded_handler
 from db.session import engine
 
 logger = structlog.get_logger("vireoniq.main")
-
-# ─── Rate Limiter ─────────────────────────────
-limiter = Limiter(key_func=get_remote_address)
 
 # ─── Sentry Observability ─────────────────────
 if settings.SENTRY_DSN:
@@ -108,7 +106,7 @@ app = FastAPI(
 
 # ─── Rate Limiter Registration ────────────────
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
 # ─── Global Error Handling ────────────────────

@@ -70,11 +70,21 @@ async def adversarial_websocket(
     session_id: str,
     db: AsyncSession = Depends(get_db)
 ):
-    token = websocket.query_params.get("token")
+    auth_header = websocket.headers.get("authorization", "")
+    token = None
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip()
     if not token:
-        auth_header = websocket.headers.get("authorization", "")
-        if auth_header.lower().startswith("bearer "):
-            token = auth_header[7:].strip()
+        token = websocket.cookies.get("access_token")
+    if not token:
+        query_token = websocket.query_params.get("token")
+        if query_token:
+            from core.config import settings
+            if settings.is_production:
+                logger.warning("websocket_token_in_query_rejected_in_production")
+                await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+                return
+            token = query_token
     if not token:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return

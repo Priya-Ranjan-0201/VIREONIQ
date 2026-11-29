@@ -1,5 +1,5 @@
 import uuid
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -60,11 +60,12 @@ async def get_optional_current_user(
         return None
 
 async def get_current_user(
+    request: Request,
     db: AsyncSession = Depends(get_db),
-    token: str = Depends(oauth2_scheme)
+    bearer_token: Optional[str] = Depends(oauth2_scheme_optional)
 ) -> User:
     """
-    Extract, decode, and validate the JWT access token from the authorization header.
+    Extract, decode, and validate the JWT access token from the authorization header or access_token cookie.
     Checks the blacklist in Redis to ensure the token has not been revoked.
     """
     credentials_exception = HTTPException(
@@ -72,6 +73,9 @@ async def get_current_user(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+    token = bearer_token or request.cookies.get("access_token")
+    if not token:
+        raise credentials_exception
     try:
         payload = decode_token(token)
         user_id_str = payload.get("sub")

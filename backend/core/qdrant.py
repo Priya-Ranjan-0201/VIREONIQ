@@ -57,6 +57,11 @@ def init_qdrant_client() -> Any:
         return client
     except Exception as exc:
         logger.warning("qdrant_unavailable_using_fallback", error=str(exc))
+        if settings.is_production:
+            raise ConnectionError(
+                f"Qdrant vector engine connection failed in production: {exc}. "
+                "Silent mock fallback is forbidden."
+            )
         return MockQdrantClient()
 
 
