@@ -2,19 +2,16 @@ import pytest
 import io
 from unittest.mock import patch
 from fastapi import Request, HTTPException, UploadFile
-from fastapi.testclient import TestClient
+from httpx import AsyncClient, ASGITransport
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from main import app
 from core.config import settings
 from core.proxy import get_trusted_client_ip
 from core.redis import SafeRedis
 from core.qdrant import init_qdrant_client
+from db.session import get_db
 from services.resume_service import read_and_validate_file_stream
-
-
-@pytest.fixture
-def client():
-    return TestClient(app)
 
 
 def test_proxy_ip_spoofing_defense():
@@ -115,25 +112,33 @@ async def test_upload_stream_hard_byte_limit_exceeded():
     assert "exceeds the 5MB limit" in exc_info.value.detail
 
 
-def test_rate_limiting_decorator_returns_429(client):
+@pytest.mark.asyncio
+async def test_rate_limiting_decorator_returns_429(db_session: AsyncSession):
     """Proves repeated rapid requests to throttled auth endpoint trigger HTTP 429 with Retry-After header."""
-    responses = []
-    for _ in range(7):
-        r = client.post(
-            "/api/v1/auth/login",
-            json={"email": "nonexistent_rate_test@example.com", "password": "WrongPassword123!"}
-        )
-        responses.append(r.status_code)
+    async def override_get_db():
+        yield db_session
 
-    # Within 7 rapid requests under 5/minute limit, at least one request must receive HTTP 429
-    assert 429 in responses, f"Expected 429 in response status codes, got: {responses}"
-    # Find the 429 response
-    for _ in range(3):
-        r_exceeded = client.post(
-            "/api/v1/auth/login",
-            json={"email": "nonexistent_rate_test@example.com", "password": "WrongPassword123!"}
-        )
-        if r_exceeded.status_code == 429:
-            assert "Retry-After" in r_exceeded.headers
-            assert r_exceeded.json()["error_code"] == "RATE_LIMIT_EXCEEDED"
-            break
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        responses = []
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            for _ in range(7):
+                r = await ac.post(
+                    "/api/v1/auth/login",
+                    json={"email": "nonexistent_rate_test@example.com", "password": "WrongPassword123!"}
+                )
+                responses.append(r.status_code)
+
+            # Within 7 rapid requests under 5/minute limit, at least one request must receive HTTP 429
+            assert 429 in responses, f"Expected 429 in response status codes, got: {responses}"
+            for _ in range(3):
+                r_exceeded = await ac.post(
+                    "/api/v1/auth/login",
+                    json={"email": "nonexistent_rate_test@example.com", "password": "WrongPassword123!"}
+                )
+                if r_exceeded.status_code == 429:
+                    assert "Retry-After" in r_exceeded.headers
+                    assert r_exceeded.json()["error_code"] == "RATE_LIMIT_EXCEEDED"
+                    break
+    finally:
+        app.dependency_overrides.pop(get_db, None)
