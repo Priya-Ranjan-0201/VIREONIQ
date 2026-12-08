@@ -36,6 +36,10 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
+      - name: Normalize repository owner for OCI lowercase tag
+        id: meta
+        run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
@@ -102,13 +106,13 @@ jobs:
           file: ./backend/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/vireoniq-backend:${{ github.sha }}
-            ghcr.io/${{ github.repository_owner }}/vireoniq-backend:latest
+            ghcr.io/${{ steps.meta.outputs.owner }}/vireoniq-backend:${{ github.sha }}
+            ghcr.io/${{ steps.meta.outputs.owner }}/vireoniq-backend:latest
 
       - name: Attest Build Provenance (main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/attest-build-provenance@ef244123eb79f2f7a7e75d99086184180e6d0018 # v1
         with:
-          subject-name: ghcr.io/${{ github.repository_owner }}/vireoniq-backend
+          subject-name: ghcr.io/${{ steps.meta.outputs.owner }}/vireoniq-backend
           subject-digest: ${{ steps.push-backend.outputs.digest }}
           push-to-registry: true
