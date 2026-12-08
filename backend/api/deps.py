@@ -1,7 +1,7 @@
 import uuid
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError
+from jwt.exceptions import PyJWTError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
@@ -102,7 +102,7 @@ async def get_current_user(
                 pass
                 
         user_id = uuid.UUID(user_id_str)
-    except (JWTError, ValueError):
+    except (PyJWTError, ValueError):
         raise credentials_exception
         
     user = await crud_user.get_user_by_id(db, user_id=user_id)

@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 
 export interface User {
   id: string;
@@ -19,15 +18,15 @@ interface AuthState {
   logout: () => void;
 }
 
-export const useAuthStore = create<AuthState>()(
-  persist(
-    (set) => ({
-      user: null,
-      token: null,
-      isAuthenticated: false,
-      setAuth: (user, token) => set({ user, token, isAuthenticated: true }),
-      logout: () => set({ user: null, token: null, isAuthenticated: false }),
-    }),
-    { name: 'vireoniq-auth' }
-  )
-);
+export const useAuthStore = create<AuthState>()((set) => ({
+  user: null,
+  token: null,
+  isAuthenticated: false,
+  setAuth: (user, token) => set({ user, token, isAuthenticated: true }),
+  logout: () => {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem('vireoniq-auth');
+    }
+    set({ user: null, token: null, isAuthenticated: false });
+  },
+}));

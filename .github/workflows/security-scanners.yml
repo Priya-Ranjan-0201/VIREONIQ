@@ -29,7 +29,6 @@ jobs:
 
       - name: Run Gitleaks secret scan
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -77,7 +76,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip pip-audit
           cd backend
-          pip-audit -r requirements.txt || true
+          pip-audit --no-deps --disable-pip -r requirements.txt
 
       - name: Set up Node 20
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -89,7 +88,33 @@ jobs:
       - name: Audit Frontend Dependencies (npm audit)
         run: |
           cd frontend
-          npm audit --audit-level=high || true
+          node - <<'JS'
+          const { execSync } = require("child_process");
+          const allowlistExpiry = new Date("2027-01-15T00:00:00Z");
+          const allowlisted = new Set(["react-router", "react-router-dom", "zod"]);
+          let raw = "";
+          try {
+            raw = execSync("npm audit --omit=dev --audit-level=high --json", { encoding: "utf8" });
+          } catch (err) {
+            raw = err.stdout || "";
+          }
+          const report = JSON.parse(raw);
+          const vulns = report.vulnerabilities || {};
+          const now = new Date();
+          const unexpected = [];
+          for (const [pkg, info] of Object.entries(vulns)) {
+            if (info.severity === "high" || info.severity === "critical") {
+              if (!allowlisted.has(pkg) || now > allowlistExpiry) {
+                unexpected.push(`${pkg} (${info.severity})`);
+              }
+            }
+          }
+          if (unexpected.length > 0) {
+            console.error("Blocking high/critical npm advisories:", unexpected.join(", "));
+            process.exit(1);
+          }
+          console.log("Runtime npm audit passed.");
+          JS
 
   iac-container-scans:
     name: Container & IaC Misconfiguration Scan (Trivy)
@@ -102,12 +127,11 @@ jobs:
 
       - name: Run Trivy Config / IaC Scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        continue-on-error: true
         with:
           scan-type: 'config'
           scan-ref: '.'
           severity: 'HIGH,CRITICAL'
-          exit-code: '0'
+          exit-code: '1'
 
   ephemeral-dast-and-fuzz:
     name: Ephemeral DAST & OpenAPI Fuzzing (ZAP & Schemathesis)

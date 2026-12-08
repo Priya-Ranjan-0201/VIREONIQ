@@ -41,7 +41,7 @@ You MUST return ONLY a valid JSON object. No markdown block, no preamble. Follow
   "consistency_gap_score": float (0-100, estimate from career trajectory or education consistency),
   "overall_readiness_score": float (0-100),
   "missing_skills": ["skill1", "skill2"],
-  "placement_probability": float (0-100),
+  "readiness_estimate_heuristic": float (0-100, heuristic skill-fit readiness estimate, not a hiring prediction),
   "recommendations": [
     {{
       "time_horizon_days": int (30, 60, or 90),
@@ -108,6 +108,10 @@ async def analyze_gap(parsed_resume: dict, target_role: TargetRole, company_type
     expected_salary = base_salary * multiplier
     salary_band = f"${int(expected_salary * 0.9):,} - ${int(expected_salary * 1.1):,}"
 
+    readiness_estimate = round(float(result.get("readiness_estimate_heuristic", overall)), 2)
+    uncertainty_low = max(0.0, round(readiness_estimate - 15.0, 1))
+    uncertainty_high = min(100.0, round(readiness_estimate + 15.0, 1))
+
     analysis_data = {
         "technical_gap_score": round(tech, 2),
         "communication_gap_score": round(comm, 2),
@@ -123,9 +127,8 @@ async def analyze_gap(parsed_resume: dict, target_role: TargetRole, company_type
         "consistency_gap_severity": _calculate_severity(cons),
         
         "missing_skills": result.get("missing_skills", []),
-        "placement_probability": round(result.get("placement_probability", overall * 0.8), 2),
-        "readiness_estimate_heuristic": round(result.get("placement_probability", overall * 0.8), 2),
-        "uncertainty_range": f"{max(0.0, round(round(result.get('placement_probability', overall * 0.8), 2) - 15.0, 1))}% - {min(100.0, round(round(result.get('placement_probability', overall * 0.8), 2) + 15.0, 1))}%",
+        "readiness_estimate_heuristic": readiness_estimate,
+        "uncertainty_range": f"{uncertainty_low}% - {uncertainty_high}%",
         "expected_salary_band": salary_band
     }
 
@@ -147,7 +150,7 @@ def _fallback_analyze_gap(parsed_resume: dict, target_role: TargetRole, company_
     consistency_score = 80.0
     
     overall_readiness = (technical_score * 0.4) + (project_score * 0.2) + (communication_score * 0.15) + (confidence_score * 0.15) + (consistency_score * 0.1)
-    heuristic_readiness = round(overall_readiness * 0.8, 2)
+    heuristic_readiness = round(overall_readiness, 2)
     uncertainty_low = max(0.0, round(heuristic_readiness - 15.0, 1))
     uncertainty_high = min(100.0, round(heuristic_readiness + 15.0, 1))
     
@@ -166,7 +169,6 @@ def _fallback_analyze_gap(parsed_resume: dict, target_role: TargetRole, company_
         "consistency_gap_severity": _calculate_severity(consistency_score),
         
         "missing_skills": missing_skills,
-        "placement_probability": heuristic_readiness,
         "readiness_estimate_heuristic": heuristic_readiness,
         "uncertainty_range": f"{uncertainty_low}% - {uncertainty_high}%",
         "expected_salary_band": "$50,000 - $70,000"

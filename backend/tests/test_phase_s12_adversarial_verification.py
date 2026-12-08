@@ -1,7 +1,7 @@
 import pytest
 import time
 from unittest.mock import patch, MagicMock, AsyncMock
-from jose import jwt
+import jwt
 from fastapi import HTTPException, status
 
 from core.security import decode_token, create_access_token

@@ -9,7 +9,7 @@ import secrets
 import struct
 import time
 from typing import List, Tuple, Optional
-from core.security import pwd_context
+from core.security import get_password_hash, verify_password
 
 
 def generate_totp_secret() -> str:
@@ -95,7 +95,7 @@ def generate_backup_codes(count: int = 8) -> Tuple[List[str], List[str]]:
         part2 = secrets.token_hex(2).upper()
         code = f"{part1}-{part2}"
         plain_codes.append(code)
-        hashed_codes.append(pwd_context.hash(code))
+        hashed_codes.append(get_password_hash(code))
         
     return plain_codes, hashed_codes
 
@@ -108,7 +108,7 @@ def verify_and_burn_backup_code(plain_code: str, hashed_codes: List[str]) -> Tup
     plain_code_clean = plain_code.strip().upper()
     
     for idx, hcode in enumerate(hashed_codes):
-        if pwd_context.verify(plain_code_clean, hcode):
+        if verify_password(plain_code_clean, hcode):
             remaining = [c for i, c in enumerate(hashed_codes) if i != idx]
             return True, remaining
             

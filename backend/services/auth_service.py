@@ -23,7 +23,7 @@ from core.config import settings
 from db.models import User, Role
 from crud import crud_user, crud_auth
 from schemas.auth import LoginRequest, UserRegisterRequest
-from jose import JWTError
+from jwt.exceptions import PyJWTError
 
 ALLOWED_SELF_REGISTRATION_ROLES = {"user", "student", "candidate"}
 
@@ -131,7 +131,7 @@ async def refresh_session(db: AsyncSession, refresh_token: str, ip_address: str 
         if payload.get("type") != "refresh" or not payload.get("sub"):
             raise credentials_exc
         user_id = uuid.UUID(payload["sub"])
-    except (JWTError, ValueError):
+    except (PyJWTError, ValueError):
         raise credentials_exc
 
     token_row = await crud_auth.get_refresh_token(db, refresh_token)

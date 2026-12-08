@@ -2,7 +2,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from typing import Dict, List, Optional
 import uuid
 import json
-from jose import JWTError
+from jwt.exceptions import PyJWTError
 
 from core.security import decode_token
 
@@ -61,7 +61,7 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
         if payload.get("type") != "access" or str(payload.get("sub")) != str(user_id):
             await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
             return
-    except JWTError:
+    except PyJWTError:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 

@@ -127,7 +127,7 @@ In accordance with our [Launch Readiness Report](docs/LAUNCH_READINESS_REPORT.md
 ### 🔐 Trust & Credentials
 | Feature | Description |
 |:--|:--|
-| **Talent Passport** | Cryptographic HMAC-SHA256 signed skill credentials |
+| **Talent Passport** | RS256 signed skill credentials (with legacy HMAC-SHA256 verify support) |
 | **Public Verification** | URL-based credential verification for employers |
 | **Privacy Controls** | GDPR-style data export and self-service account deletion |
 
@@ -445,7 +445,7 @@ Full documentation: [docs/API.md](docs/API.md) | Interactive: http://localhost:8
 
 | Method | Endpoint | Description |
 |:--|:--|:--|
-| `POST` | `/api/v1/credentials/issue` | Issue HMAC-SHA256 signed credential |
+| `POST` | `/api/v1/credentials/issue` | Issue RS256 signed credential |
 | `GET` | `/api/v1/credentials/verify/:id` | Public credential verification |
 | `GET` | `/api/v1/privacy-security/export` | Export all user data (JSON) |
 | `POST` | `/api/v1/privacy-security/account/delete` | Self-service account deletion |
@@ -615,7 +615,7 @@ Copy `.env.example` to `.env` and configure:
 | Variable | Required | Description |
 |:--|:--|:--|
 | `SECRET_KEY` | Yes | JWT signing secret (≥32 chars in production) |
-| `CREDENTIAL_SIGNING_KEY` | Yes | HMAC credential signing key |
+| `CREDENTIAL_SIGNING_KEY` | Yes | Legacy HMAC credential verification key (RS256 is primary) |
 | `ENVIRONMENT` | No | `development` (default) / `production` |
 | `DATABASE_URL` | No | PostgreSQL connection string |
 | `POSTGRES_PASSWORD` | No | Database password |
@@ -655,6 +655,8 @@ Copy `.env.example` to `.env` and configure:
 
 | Document | Description |
 |:--|:--|
+| [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md) | **Single source of truth** for engineering waves, defects, and launch gates |
+| [docs/COMPANY_BUILD_STRATEGY.md](docs/COMPANY_BUILD_STRATEGY.md) | College-first MVP strategy, market evidence, and business milestones |
 | [docs/API.md](docs/API.md) | Complete API endpoint catalog |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture deep-dive |
 | [docs/BASELINE.md](docs/BASELINE.md) | Current verification metrics |

@@ -27,7 +27,8 @@ export interface GapAnalysisReport {
   confidence_gap_severity: string;
   consistency_gap_score: number;
   consistency_gap_severity: string;
-  placement_probability: number;
+  readiness_estimate_heuristic?: number;
+  uncertainty_range?: string;
   expected_salary_band: string;
   missing_skills: string[];
   recommendations?: GapRecommendation[];

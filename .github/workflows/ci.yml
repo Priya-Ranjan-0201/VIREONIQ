@@ -103,6 +103,25 @@ jobs:
           print(f"Scanned {len(tracked)} tracked files: no leaked secret patterns found.")
           PY
 
+      - name: Product honesty gate (ban fabricated placement probability)
+        run: |
+          python - <<'PY'
+          import pathlib, re, sys
+          checks = [
+              (pathlib.Path("backend/services/gap_engine.py"), re.compile(r"overall(?:_readiness)?\s*\*\s*0\.8|placement_probability")),
+              (pathlib.Path("backend/schemas/gap.py"), re.compile(r"placement_probability")),
+              (pathlib.Path("frontend/src/pages/gap/GapAnalysisPage.tsx"), re.compile(r"Placement Probability|placement_probability")),
+          ]
+          failures = []
+          for path, pat in checks:
+              if pat.search(path.read_text(encoding="utf-8")):
+                  failures.append(f"{path}: matched banned pattern {pat.pattern}")
+          if failures:
+              print("\n".join(failures))
+              sys.exit(1)
+          print("Product honesty gate passed.")
+          PY
+
       - name: Lint with ruff
         run: |
           cd backend
@@ -138,8 +157,6 @@ jobs:
           python -m eval.run_baseline_suite
 
       - name: Audit Python dependencies (pip-audit)
-        # Non-blocking scan reporting known CVEs. PYSEC-2026-4298 affects python-jose==3.5.0 (tracked in docs/KNOWN_LIMITATIONS.md).
-        continue-on-error: true
         run: |
           cd backend
           pip-audit --no-deps --disable-pip -r requirements.txt
@@ -206,11 +223,36 @@ jobs:
           npm run build
 
       - name: Audit runtime npm dependencies
-        # Non-blocking audit: remaining advisories require semver-major upgrades documented in docs/KNOWN_LIMITATIONS.md.
-        continue-on-error: true
         run: |
           cd frontend
-          npm audit --omit=dev --audit-level=high
+          node - <<'JS'
+          const { execSync } = require("child_process");
+          const allowlistExpiry = new Date("2027-01-15T00:00:00Z");
+          // Time-boxed allowlist for semver-major runtime advisories tracked for upgrade
+          const allowlisted = new Set(["react-router", "react-router-dom", "zod"]);
+          let raw = "";
+          try {
+            raw = execSync("npm audit --omit=dev --audit-level=high --json", { encoding: "utf8" });
+          } catch (err) {
+            raw = err.stdout || "";
+          }
+          const report = JSON.parse(raw);
+          const vulns = report.vulnerabilities || {};
+          const now = new Date();
+          const unexpected = [];
+          for (const [pkg, info] of Object.entries(vulns)) {
+            if (info.severity === "high" || info.severity === "critical") {
+              if (!allowlisted.has(pkg) || now > allowlistExpiry) {
+                unexpected.push(`${pkg} (${info.severity})`);
+              }
+            }
+          }
+          if (unexpected.length > 0) {
+            console.error("Blocking high/critical npm advisories:", unexpected.join(", "));
+            process.exit(1);
+          }
+          console.log("Runtime npm audit passed (only time-boxed allowlisted semver-major advisories present).");
+          JS
 
       - name: Frontend license scan
         run: |

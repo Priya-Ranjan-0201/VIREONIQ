@@ -145,11 +145,18 @@ export const GapAnalysisPage = () => {
            <div className="space-y-6">
               <Card className="glass-panel bg-gradient-to-br from-indigo-500/10 to-emerald-500/10 border-indigo-500/20 rounded-3xl">
                  <CardContent className="p-6">
-                    <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-widest mb-4">Placement Probability</h4>
+                    <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-widest mb-4">Readiness Estimate (Heuristic)</h4>
                     <div className="flex items-end gap-2 mb-2">
-                       <span className="text-5xl font-black text-white">{analysis.placement_probability}%</span>
+                       <span className="text-5xl font-black text-white">
+                         {Math.round(analysis.readiness_estimate_heuristic ?? analysis.overall_readiness_score)}%
+                       </span>
                     </div>
-                    <p className="text-sm text-slate-300">Based on market trends for {analysis.company_type} companies.</p>
+                    {analysis.uncertainty_range && (
+                      <p className="text-xs text-indigo-300 mb-2">Uncertainty band: {analysis.uncertainty_range}</p>
+                    )}
+                    <p className="text-sm text-slate-300">
+                      Skill-fit estimate for {analysis.company_type} role requirements (not a hiring or placement prediction).
+                    </p>
                  </CardContent>
               </Card>
 

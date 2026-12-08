@@ -20,6 +20,7 @@ describe('authStore and mockAuth security gating', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
     expect(useAuthStore.getState().user?.email).toBe('engineer@vireoniq.com');
     expect(useAuthStore.getState().token).toBe('jwt-token-sample');
+    expect(localStorage.getItem('vireoniq-auth')).toBeNull();
 
     useAuthStore.getState().logout();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);

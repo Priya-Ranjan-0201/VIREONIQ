@@ -1,3 +1,6 @@
+> [!NOTE]
+> **SUPERSEDED**: This historical checklist is superseded by [`docs/MASTER_PLAN.md`](MASTER_PLAN.md) (Launch Gates G1–G27) and [`docs/COMPANY_BUILD_STRATEGY.md`](COMPANY_BUILD_STRATEGY.md).
+
 # VIREONIQ — Global Launch Readiness & Go/No-Go Checklist
 
 This runbook defines the staged rollout strategy, verification gates, and Go/No-Go decision criteria for opening VIREONIQ to public users worldwide.

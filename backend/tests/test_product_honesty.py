@@ -15,7 +15,8 @@ def test_gap_engine_heuristic_uncertainty_bounds():
     parsed_resume = {"skills": ["Python", "FastAPI"]}
     analysis_data, recommendations = _fallback_analyze_gap(parsed_resume, mock_role, "Product")
     
-    # Verify presence of honest readiness fields
+    # Verify presence of honest readiness fields and absence of placement_probability
+    assert "placement_probability" not in analysis_data
     assert "readiness_estimate_heuristic" in analysis_data
     assert "uncertainty_range" in analysis_data
     assert "% - " in analysis_data["uncertainty_range"]
@@ -40,11 +41,10 @@ def test_gap_analysis_response_schema_fields():
         "id": uuid.uuid4(),
         "target_role_name": "Full Stack Engineer",
         "overall_readiness_score": 75.0,
-        "placement_probability": 60.0,
-        "readiness_estimate_heuristic": 60.0,
-        "uncertainty_range": "45.0% - 75.0%",
+        "readiness_estimate_heuristic": 75.0,
+        "uncertainty_range": "60.0% - 90.0%",
         "recommendations": []
     }
     resp = GapAnalysisResponse(**data)
-    assert resp.readiness_estimate_heuristic == 60.0
-    assert resp.uncertainty_range == "45.0% - 75.0%"
+    assert resp.readiness_estimate_heuristic == 75.0
+    assert resp.uncertainty_range == "60.0% - 90.0%"

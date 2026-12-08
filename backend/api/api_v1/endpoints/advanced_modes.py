@@ -2,7 +2,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from jose import JWTError
+from jwt.exceptions import PyJWTError
 import structlog
 
 from api.deps import get_db, get_current_active_user
@@ -95,7 +95,7 @@ async def adversarial_websocket(
             return
         user_uuid = uuid.UUID(str(payload["sub"]))
         sid = uuid.UUID(session_id)
-    except (JWTError, ValueError):
+    except (PyJWTError, ValueError):
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 

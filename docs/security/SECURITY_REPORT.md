@@ -1,3 +1,6 @@
+> [!NOTE]
+> **SUPERSEDED**: Planning and readiness claims in this historical report are superseded by [`docs/MASTER_PLAN.md`](../MASTER_PLAN.md) and [`docs/COMPANY_BUILD_STRATEGY.md`](../COMPANY_BUILD_STRATEGY.md). Refer to `docs/MASTER_PLAN.md` for current verified defects and CI-backed security gates.
+
 # VIREONIQ Pre-Launch Security Gauntlet & Hardening Report
 
 ## Executive Summary & Launch Recommendation

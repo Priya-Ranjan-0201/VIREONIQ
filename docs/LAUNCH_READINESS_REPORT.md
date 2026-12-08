@@ -1,3 +1,6 @@
+> [!NOTE]
+> **SUPERSEDED**: This historical self-graded report is superseded by [`docs/MASTER_PLAN.md`](MASTER_PLAN.md) and [`docs/COMPANY_BUILD_STRATEGY.md`](COMPANY_BUILD_STRATEGY.md). See `docs/MASTER_PLAN.md` §2 for verified open defects and CI-backed launch gates.
+
 # VIREONIQ — Global Launch Readiness Report (Final Audit)
 
 **Report Version**: `1.0.0-GA-RC1`  

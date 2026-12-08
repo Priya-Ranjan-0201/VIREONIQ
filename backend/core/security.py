@@ -5,16 +5,17 @@ from functools import lru_cache
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Union, Dict, Tuple
 
-from jose import jwt, JWTError
-from passlib.context import CryptContext
-from passlib.exc import UnknownHashError
+import jwt
+from jwt.exceptions import PyJWTError
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
 
 from core.config import settings
 
-# Argon2id context
-pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
+# Argon2id password hasher
+_password_hasher = PasswordHasher()
 
 
 def _ensure_dev_keys_exist() -> None:
@@ -96,14 +97,14 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     if not hashed_password or hashed_password.startswith("!"):
         return False
     try:
-        return pwd_context.verify(plain_password, hashed_password)
-    except (UnknownHashError, ValueError):
+        return _password_hasher.verify(hashed_password, plain_password)
+    except (VerifyMismatchError, VerificationError, InvalidHashError, ValueError):
         return False
 
 
 def get_password_hash(password: str) -> str:
     """Hash a password using the Argon2id hashing scheme."""
-    return pwd_context.hash(password)
+    return _password_hasher.hash(password)
 
 
 def create_access_token(subject: Union[str, Any], jti: str, expires_delta: Optional[timedelta] = None) -> str:
@@ -142,7 +143,7 @@ def decode_token(token: str) -> Dict[str, Any]:
     """
     try:
         return jwt.decode(token, get_public_key(), algorithms=[settings.JWT_ALGORITHM])
-    except (JWTError, Exception) as exc:
+    except PyJWTError as exc:
         prev_key = get_previous_public_key()
         if prev_key:
             return jwt.decode(token, prev_key, algorithms=[settings.JWT_ALGORITHM])

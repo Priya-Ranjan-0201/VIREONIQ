@@ -78,7 +78,6 @@ api_router.include_router(meta_game.router, prefix="/meta-game", tags=["meta-gam
 api_router.include_router(employer_b2b.router, prefix="/employer-b2b", tags=["employer-b2b"])
 api_router.include_router(resume_ab.router, prefix="/resume-ab", tags=["resume-ab"])
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
-api_router.include_router(credentials.router, prefix="/credentials", tags=["credentials"])
 api_router.include_router(career_rebirth.router, prefix="/rebirth", tags=["rebirth"])
 api_router.include_router(multilingual.router, prefix="/multilingual", tags=["multilingual"])
 api_router.include_router(bias_detector.router, prefix="/routing", tags=["routing"])

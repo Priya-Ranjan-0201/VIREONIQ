@@ -1,3 +1,6 @@
+> [!NOTE]
+> **SUPERSEDED**: This historical report (Phases 0–18) is superseded by [`docs/MASTER_PLAN.md`](MASTER_PLAN.md) and [`docs/COMPANY_BUILD_STRATEGY.md`](COMPANY_BUILD_STRATEGY.md). Do not treat older counts or claims here as current truth without checking CI.
+
 # VIREONIQ Master Hardening & Research Alignment Report (Phases 0–18)
 
 > **Execution Environment**: Windows 11, Python `3.12.10`, Node `v26.13.1`, `npm 12.0.2`, Docker `29.9.3`.  

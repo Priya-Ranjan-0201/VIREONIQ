@@ -17,11 +17,8 @@ pydantic[email]==2.13.4
 pydantic-settings==2.15.0
 
 # Authentication & Security
-# Note: python-jose==3.5.0 and passlib==1.7.4 carry known upstream advisories/maintenance risks;
-# kept pending explicit maintainer decision to migrate to pyjwt[cryptography] and pwdlib.
 argon2-cffi==25.1.0
-passlib==1.7.4
-python-jose[cryptography]==3.5.0
+PyJWT[crypto]==2.15.1
 python-multipart==0.0.32
 
 # Document Parsing & Validation

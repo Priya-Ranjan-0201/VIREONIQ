@@ -37,11 +37,6 @@ class GapAnalysisResponse(BaseModel):
     consistency_gap_severity: Optional[str] = None
     
     missing_skills: Optional[List[str]] = None
-    # placement_probability is a deprecated heuristic proxy; replaced with readiness_estimate_heuristic
-    placement_probability: Optional[float] = Field(
-        default=None,
-        description="Deprecated heuristic readiness proxy (0-100); see readiness_estimate_heuristic"
-    )
     readiness_estimate_heuristic: Optional[float] = Field(
         default=None,
         description="Heuristic skill-fit readiness benchmark (not a hiring guarantee or real placement prediction)"
