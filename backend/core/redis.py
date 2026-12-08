@@ -44,6 +44,16 @@ class SafeRedis:
             return False
         if time.monotonic() >= self._disabled_until:
             self._disabled_until = 0.0
+            try:
+                self._client = redis.from_url(
+                    self._url,
+                    encoding="utf-8",
+                    decode_responses=True,
+                    socket_connect_timeout=0.5,
+                    socket_timeout=0.5,
+                )
+            except Exception:
+                pass
             return False
         return True
 

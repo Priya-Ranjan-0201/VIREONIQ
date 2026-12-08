@@ -12,21 +12,27 @@ from services.auth_service import register_user
 
 @pytest.mark.asyncio
 async def test_maintenance_mode_rejects_application_requests():
-    with patch.object(settings, "MAINTENANCE_MODE", True):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-            # Health and root must remain operational
-            resp_root = await ac.get("/")
-            assert resp_root.status_code == 200
+    from db.session import get_db
+    mock_db = AsyncMock()
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        with patch.object(settings, "MAINTENANCE_MODE", True):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                # Health and root must remain operational
+                resp_root = await ac.get("/")
+                assert resp_root.status_code == 200
 
-            resp_health = await ac.get("/health")
-            assert resp_health.status_code == 200
+                resp_health = await ac.get("/health")
+                assert resp_health.status_code == 200
 
-            # Protected API endpoints must fail closed with 503
-            resp_api = await ac.get("/api/v1/auth/me")
-            assert resp_api.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
-            data = resp_api.json()
-            assert data.get("code") == "MAINTENANCE_MODE"
-            assert "maintenance" in data.get("message", "").lower()
+                # Protected API endpoints must fail closed with 503
+                resp_api = await ac.get("/api/v1/auth/me")
+                assert resp_api.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+                data = resp_api.json()
+                assert data.get("code") == "MAINTENANCE_MODE"
+                assert "maintenance" in data.get("message", "").lower()
+    finally:
+        app.dependency_overrides.pop(get_db, None)
 
 
 @pytest.mark.asyncio
