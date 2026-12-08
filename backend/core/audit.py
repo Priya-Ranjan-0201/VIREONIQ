@@ -44,7 +44,7 @@ def log_security_event(
     outcome: str,
     actor_id: Optional[str] = None,
     actor_role: str = "anonymous",
-    ip: str = "0.0.0.0",
+    ip: str = "unknown",
     user_agent: Optional[str] = None,
     resource_type: Optional[str] = None,
     resource_id: Optional[str] = None,

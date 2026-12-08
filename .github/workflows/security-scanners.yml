@@ -180,8 +180,15 @@ jobs:
         run: |
           cd backend
           python -m uvicorn main:app --host 127.0.0.1 --port 8000 &
-          sleep 5
-          curl -f http://127.0.0.1:8000/api/v1/health/live || exit 1
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/health; then
+              echo "Backend API is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Backend API failed to become healthy in time."
+          exit 1
 
       - name: Run Schemathesis API Fuzzing
         run: |
