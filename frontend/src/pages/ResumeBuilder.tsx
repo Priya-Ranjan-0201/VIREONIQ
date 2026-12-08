@@ -699,7 +699,7 @@ export const PRESET_TEMPLATES: Record<string, Partial<ResumeData>> = {
         name: "Global Resilient Outbox & Idempotency Router",
         description: "Transactional outbox pattern library with distributed Redis locks ensuring exactly-once delivery across heterogeneous databases.",
         technologies: ["Go", "PostgreSQL", "Redis", "Kafka", "Docker"],
-        impact: "Guaranteed zero message loss across 400M+ transactional events with <5ms overhead.",
+        impact: "Designed for zero message loss across 400M+ transactional events with <5ms overhead.",
         githubUrl: "https://github.com/davidchen/resilient-outbox",
         date: "2025"
       }

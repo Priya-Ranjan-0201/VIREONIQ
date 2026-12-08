@@ -138,7 +138,7 @@ def compute_ats_compatibility_score(
     # 1. Structural Section Checks (Max 35 points)
     # Recognize both professional industry and academic/student technical formats (Harvard / Wall Street)
     has_summary = any(x in text_lower for x in ["summary", "profile", "about me", "professional summary", "executive summary", "objective", "overview"])
-    has_education = any(x in text_lower for x in ["education", "academic", "university", "college", "degree", "bachelor", "master", "b.s.", "m.s.", "b.tech", "m.tech", "school", "cgpa", "percentage", "matriculation", "intermediate"])
+    has_education = any(x in text_lower for x in ["education", "academic", "university", "college", "institute", "iit", "nit", "iiit", "degree", "bachelor", "master", "b.s.", "m.s.", "b.tech", "m.tech", "school", "cgpa", "percentage", "matriculation", "intermediate"])
     has_experience = any(x in text_lower for x in ["experience", "employment", "work history", "professional experience", "career history", "internship", "internships", "training", "trainings", "industrial training"])
     has_projects = any(x in text_lower for x in ["projects", "personal projects", "key projects", "technical projects", "open source", "academic projects"])
     has_skills = bool(candidate_skills) or any(x in text_lower for x in ["skills", "technical skills", "competencies", "technologies", "languages", "frameworks", "tools & platforms"])

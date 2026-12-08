@@ -1,10 +1,11 @@
 import uuid
 import os
-import shutil
+import zipfile
 from typing import Optional
 from fastapi import UploadFile, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.storage import get_storage_backend, scan_bytes_for_malware
 from services import resume_parser, resume_scorer
 from crud import crud_resume
 from db.models import User
@@ -13,14 +14,10 @@ UPLOAD_DIR = os.getenv("UPLOAD_DIR", "uploads")
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
 CHUNK_SIZE = 64 * 1024  # 64 KB
 
-os.makedirs(UPLOAD_DIR, exist_ok=True)
-
 
 def delete_user_resumes(user_id: uuid.UUID) -> None:
     """Removes all stored uploaded documents for a deleted user account."""
-    user_dir = os.path.join(UPLOAD_DIR, str(user_id))
-    if os.path.exists(user_dir):
-        shutil.rmtree(user_dir, ignore_errors=True)
+    get_storage_backend().delete_user_prefix(user_id)
 
 
 async def read_and_validate_file_stream(file: UploadFile) -> tuple[bytes, str]:
@@ -87,6 +84,22 @@ async def read_and_validate_file_stream(file: UploadFile) -> tuple[bytes, str]:
             detail="Only PDF and DOCX files are allowed."
         )
 
+    # 4. Reject polyglot / non-DOCX ZIP archives (must contain word/document.xml)
+    if detected_mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+        import io
+        try:
+            with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
+                if "word/document.xml" not in zf.namelist():
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Invalid DOCX structure."
+                    )
+        except zipfile.BadZipFile:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Corrupted DOCX archive."
+            )
+
     return file_bytes, detected_mime
 
 
@@ -102,17 +115,16 @@ async def process_and_score_resume(
     """
     file_bytes, detected_mime = await read_and_validate_file_stream(file)
 
-    # Store Securely in user-scoped directory
-    safe_filename = os.path.basename(file.filename or "resume.pdf")
-    # Sanitize filename of path separators and unsafe characters
-    safe_filename = "".join(c for c in safe_filename if c.isalnum() or c in "._-")
-    user_dir = os.path.join(UPLOAD_DIR, str(current_user.id))
-    os.makedirs(user_dir, exist_ok=True)
+    # Optional malware scan hook (fails closed when CLAMAV_REQUIRED=true)
+    try:
+        scan_bytes_for_malware(file_bytes)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
 
-    storage_key = f"{uuid.uuid4()}_{safe_filename}"
-    file_path = os.path.join(user_dir, storage_key)
-    with open(file_path, "wb") as f:
-        f.write(file_bytes)
+    # Store securely under a pure random UUID key (user filename never used in storage key)
+    storage_key = get_storage_backend().put_bytes(current_user.id, file_bytes)
 
     # Parse Text
     try:

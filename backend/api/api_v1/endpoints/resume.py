@@ -1,13 +1,16 @@
 from typing import List
-from fastapi import APIRouter, Depends, UploadFile, File, Form, Request
+import uuid
+from fastapi import APIRouter, Depends, UploadFile, File, Form, Request, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from db.session import get_db
 from schemas.resume import ResumeUploadResponse, ResumeHistoryResponse
 from services import resume_service
 from api import deps
-from db.models import User
+from db.models import Resume, User
 from crud import crud_resume
 from core.rate_limit import limiter
+from core.storage import get_storage_backend
 
 router = APIRouter()
 
@@ -37,6 +40,28 @@ async def get_resume_history(
     """
     resumes = await crud_resume.get_user_resumes(db, current_user.id)
     return {"resumes": resumes}
+
+
+@router.delete("/{resume_id}", status_code=status.HTTP_200_OK)
+async def delete_resume(
+    resume_id: uuid.UUID,
+    current_user: User = Depends(deps.get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """User-initiated deletion of an uploaded resume and its stored object."""
+    stmt = select(Resume).where(Resume.id == resume_id, Resume.user_id == current_user.id)
+    resume = (await db.execute(stmt)).scalars().first()
+    if not resume:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resume not found.")
+    storage_key = getattr(resume, "file_url", None) or getattr(resume, "storage_key", None)
+    if storage_key:
+        try:
+            get_storage_backend().delete_object(storage_key)
+        except Exception:
+            pass
+    await db.delete(resume)
+    await db.commit()
+    return {"status": "deleted", "resume_id": str(resume_id)}
 
 
 # ─── ATS SCORING, JD MATCHING & SECTION REWRITER ───

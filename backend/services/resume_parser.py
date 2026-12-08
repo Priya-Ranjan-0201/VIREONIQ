@@ -1,5 +1,9 @@
 import io
 import logging
+import multiprocessing
+import re
+from typing import Any
+import zipfile
 import fitz  # PyMuPDF
 import docx
 
@@ -7,6 +11,17 @@ logger = logging.getLogger(__name__)
 
 MAX_PDF_PAGES = 50
 MAX_EXTRACTED_CHARS = 250_000
+MAX_DOCX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024  # 20 MB zip-bomb cap
+MIN_VISIBLE_FONT_SIZE = 4.0
+
+_ZERO_WIDTH_RE = re.compile(r"[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD]")
+
+
+def strip_hidden_text(text: str) -> str:
+    """Strip zero-width, directional-override, and soft-hyphen steganography characters."""
+    if not text:
+        return ""
+    return _ZERO_WIDTH_RE.sub("", text)
 
 def parse_pdf(file_bytes: bytes) -> str:
     """
@@ -19,7 +34,21 @@ def parse_pdf(file_bytes: bytes) -> str:
             if len(doc) > MAX_PDF_PAGES:
                 raise ValueError(f"PDF exceeds maximum page limit of {MAX_PDF_PAGES} pages (got {len(doc)} pages).")
             for page in doc:
-                text += page.get_text() + "\n"
+                page_dict = page.get_text("dict")
+                for block in page_dict.get("blocks", []):
+                    for line in block.get("lines", []):
+                        line_parts = []
+                        for span in line.get("spans", []):
+                            # Drop microscopic (<4pt) and white-on-white (0xFFFFFF) hidden text
+                            if span.get("size", 10.0) < MIN_VISIBLE_FONT_SIZE:
+                                continue
+                            if span.get("color", 0) == 0xFFFFFF:
+                                continue
+                            span_text = strip_hidden_text(span.get("text", ""))
+                            if span_text:
+                                line_parts.append(span_text)
+                        if line_parts:
+                            text += " ".join(line_parts) + "\n"
                 if len(text) > MAX_EXTRACTED_CHARS:
                     text = text[:MAX_EXTRACTED_CHARS]
                     break
@@ -59,27 +88,60 @@ def parse_pdf(file_bytes: bytes) -> str:
         except Exception:
             pass
 
-    return text.strip()
+    return strip_hidden_text(text).strip()
 
 def parse_docx(file_bytes: bytes) -> str:
     """
-    Extracts text from paragraphs and embedded tables in Word DOCX.
+    Extracts text from paragraphs and embedded tables in Word DOCX
+    with zip-bomb uncompressed-size validation.
     """
+    with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
+        total_uncompressed = sum(info.file_size for info in zf.infolist())
+        if total_uncompressed > MAX_DOCX_UNCOMPRESSED_BYTES:
+            raise ValueError(
+                f"DOCX uncompressed content ({total_uncompressed} bytes) exceeds safety limit."
+            )
     try:
         doc = docx.Document(io.BytesIO(file_bytes))
-        lines = [para.text for para in doc.paragraphs if para.text]
+        lines = [strip_hidden_text(para.text) for para in doc.paragraphs if para.text]
         for table in doc.tables:
             for row in table.rows:
-                row_str = " | ".join([cell.text.strip() for cell in row.cells if cell.text.strip()])
+                row_str = " | ".join([strip_hidden_text(cell.text.strip()) for cell in row.cells if cell.text.strip()])
                 if row_str:
                     lines.append(row_str)
         return "\n".join(lines)
     except Exception as e:
         logger.warning(f"python-docx failed to parse: {e}")
-        try:
-            return file_bytes.decode("utf-8", errors="ignore")
-        except Exception:
-            return ""
+        return ""
+
+
+def _subprocess_parse_worker(file_bytes: bytes, mime_type: str, queue: Any) -> None:
+    try:
+        if mime_type == "application/pdf":
+            queue.put(("ok", parse_pdf(file_bytes)))
+        else:
+            queue.put(("ok", parse_docx(file_bytes)))
+    except Exception as exc:
+        queue.put(("err", str(exc)))
+
+
+def parse_document_isolated(file_bytes: bytes, mime_type: str, timeout_seconds: int = 10) -> str:
+    """Parse PDF/DOCX in an isolated subprocess with a hard wall-clock timeout."""
+    ctx = multiprocessing.get_context("spawn")
+    queue = ctx.Queue(maxsize=1)
+    proc = ctx.Process(target=_subprocess_parse_worker, args=(file_bytes, mime_type, queue))
+    proc.start()
+    proc.join(timeout=timeout_seconds)
+    if proc.is_alive():
+        proc.terminate()
+        proc.join(timeout=2)
+        raise TimeoutError(f"Document parsing timed out after {timeout_seconds}s.")
+    if not queue.empty():
+        status_flag, payload = queue.get_nowait()
+        if status_flag == "err":
+            raise ValueError(payload)
+        return str(payload)
+    return ""
 
 def extract_sections(raw_text: str) -> dict:
     """

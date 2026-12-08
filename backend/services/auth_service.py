@@ -66,14 +66,32 @@ async def register_user(db: AsyncSession, obj_in: UserRegisterRequest, ip_addres
     return user
 
 async def authenticate(db: AsyncSession, obj_in: LoginRequest, ip_address: str = None, user_agent: str = None):
+    lockout_key = f"login_lockout:{obj_in.email.lower()}"
+    fail_key = f"login_fail:{obj_in.email.lower()}"
+    if await redis_client.get(lockout_key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Account temporarily locked due to repeated failed login attempts. Please try again later.",
+        )
+
     user = await crud_user.get_user_by_email(db, email=obj_in.email)
     if not user:
         await crud_auth.log_audit_event(db, user_id=None, action="LOGIN_FAILED_NO_USER", ip_address=ip_address, user_agent=user_agent)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password")
     
     if not verify_password(obj_in.password, user.password_hash):
+        failures_raw = await redis_client.get(fail_key)
+        failures = int(failures_raw) + 1 if failures_raw else 1
+        await redis_client.set(fail_key, str(failures), ex=900)
+        if failures >= 5:
+            backoff_seconds = min(900, 30 * (2 ** (failures - 5)))
+            await redis_client.set(lockout_key, "1", ex=backoff_seconds)
         await crud_auth.log_audit_event(db, user_id=user.id, action="LOGIN_FAILED_BAD_PASSWORD", ip_address=ip_address, user_agent=user_agent)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password")
+
+    # Clear failure/lockout state on successful authentication
+    await redis_client.delete(fail_key)
+    await redis_client.delete(lockout_key)
     
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user")

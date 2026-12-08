@@ -116,6 +116,12 @@ jobs:
           for path, pat in checks:
               if pat.search(path.read_text(encoding="utf-8")):
                   failures.append(f"{path}: matched banned pattern {pat.pattern}")
+          for page in pathlib.Path("frontend/src/pages").rglob("*.tsx"):
+              text = page.read_text(encoding="utf-8")
+              if re.search(r"\b(?:MOCK_|DEMO_DATA)\b", text) and not re.search(r"SampleDataBadge|PreviewBanner", text):
+                  failures.append(f"{page}: contains MOCK_/DEMO_DATA without SampleDataBadge or PreviewBanner")
+              if re.search(r"\b(?:AI-certified|bias-free|guaranteed)\b", text, re.I):
+                  failures.append(f"{page}: contains banned claim (AI-certified / bias-free / guaranteed)")
           if failures:
               print("\n".join(failures))
               sys.exit(1)

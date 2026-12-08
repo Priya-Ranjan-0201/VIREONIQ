@@ -58,7 +58,7 @@ const PRESET_OFFERS = [
     negotiation_leverage: "Medium",
     tips: [
       "High-growth startups are cash-conscious but equity-generous; request a 25% bump in ESOP allocation.",
-      "Request a guaranteed 6-month performance appraisal milestone with predefined promotion metrics."
+      "Request a formal 6-month performance appraisal milestone with predefined promotion metrics."
     ]
   }
 ];
