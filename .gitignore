@@ -18,6 +18,14 @@ keys/
 **/keys/
 *.pem
 *.key
+*.p12
+*.pfx
+*.jwk
+*.jwks
+*.age
+*.enc
+backups/
+**/backups/
 scratch/
 **/scratch/
 
