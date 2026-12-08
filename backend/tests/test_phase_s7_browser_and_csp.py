@@ -31,15 +31,17 @@ async def test_security_headers_middleware():
 @pytest.mark.asyncio
 async def test_auth_logout_clears_cookies():
     import uuid
-    from unittest.mock import MagicMock
+    from unittest.mock import MagicMock, AsyncMock
     from db.models import User
     from api import deps
 
     fake_user = MagicMock(spec=User)
     fake_user.id = uuid.uuid4()
     fake_user.is_active = True
+    mock_db = AsyncMock()
 
     app.dependency_overrides[deps.get_current_user] = lambda: fake_user
+    app.dependency_overrides[deps.get_db] = lambda: mock_db
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             response = await ac.post("/api/v1/auth/logout")
@@ -52,6 +54,7 @@ async def test_auth_logout_clears_cookies():
             assert "refresh_token" in set_cookies_str
     finally:
         app.dependency_overrides.pop(deps.get_current_user, None)
+        app.dependency_overrides.pop(deps.get_db, None)
 
 
 def test_vite_config_disables_production_sourcemaps():
