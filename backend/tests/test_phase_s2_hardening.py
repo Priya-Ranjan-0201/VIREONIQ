@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from main import app
 from core.config import settings
 from core.proxy import get_trusted_client_ip
+from core.rate_limit import limiter
 from core.redis import SafeRedis
 from core.qdrant import init_qdrant_client
 from db.session import get_db
@@ -119,13 +120,15 @@ async def test_rate_limiting_decorator_returns_429(db_session: AsyncSession):
         yield db_session
 
     app.dependency_overrides[get_db] = override_get_db
+    rate_test_headers = {"X-Forwarded-For": "198.51.100.99"}
     try:
         responses = []
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             for _ in range(7):
                 r = await ac.post(
                     "/api/v1/auth/login",
-                    json={"email": "nonexistent_rate_test@example.com", "password": "WrongPassword123!"}
+                    json={"email": "nonexistent_rate_test@example.com", "password": "WrongPassword123!"},
+                    headers=rate_test_headers,
                 )
                 responses.append(r.status_code)
 
@@ -134,7 +137,8 @@ async def test_rate_limiting_decorator_returns_429(db_session: AsyncSession):
             for _ in range(3):
                 r_exceeded = await ac.post(
                     "/api/v1/auth/login",
-                    json={"email": "nonexistent_rate_test@example.com", "password": "WrongPassword123!"}
+                    json={"email": "nonexistent_rate_test@example.com", "password": "WrongPassword123!"},
+                    headers=rate_test_headers,
                 )
                 if r_exceeded.status_code == 429:
                     assert "Retry-After" in r_exceeded.headers
@@ -142,3 +146,4 @@ async def test_rate_limiting_decorator_returns_429(db_session: AsyncSession):
                     break
     finally:
         app.dependency_overrides.pop(get_db, None)
+        limiter._storage.reset()
