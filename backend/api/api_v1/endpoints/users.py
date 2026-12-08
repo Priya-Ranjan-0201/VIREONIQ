@@ -2,7 +2,7 @@
 User self-service endpoints for profile, GDPR/CCPA data export, and account deletion.
 """
 from typing import Dict, Any
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import get_db, get_current_active_user

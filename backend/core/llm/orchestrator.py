@@ -21,7 +21,7 @@ _pii_redactor = PIIRedactor()
 MAX_PROMPT_CHARS = 32_000  # Cap input payload to prevent denial-of-wallet / memory exhaustion
 
 # Provider Kill Switches (controlled via runtime flag without redeployment)
-DISABLED_PROVIDERS = set()
+DISABLED_PROVIDERS: set[str] = set()
 
 def set_provider_status(provider_name: str, enabled: bool) -> None:
     """Allows disabling a specific provider instantly in case of vendor compromise or cost spikes."""

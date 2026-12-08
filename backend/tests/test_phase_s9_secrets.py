@@ -1,18 +1,19 @@
-import pytest
-import jwt
-from unittest.mock import patch
-from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.hazmat.primitives import serialization
-
 import sys
 from pathlib import Path
+from unittest.mock import patch
+import jwt
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from core.config import settings
+from core.security import decode_token
+
 repo_root = Path(__file__).resolve().parent.parent.parent
 if str(repo_root) not in sys.path:
     sys.path.insert(0, str(repo_root))
 
-from core.security import decode_token, create_access_token
-from core.config import settings
-from scripts.scan_secrets import scan_content
+from scripts.scan_secrets import scan_content  # noqa: E402
 
 
 def generate_test_rsa_keypair():
@@ -60,10 +61,12 @@ def test_dual_key_jwt_rotation_verifies_old_token():
 
 
 def test_secret_scanner_detects_credentials():
-    dirty_text = """
+    aws_sample = "AKIA" + "IOSFODNN7EXAMPLE"
+    gh_sample = "ghp_" + "1234567890abcdefghijklmnopqrstuvwx"
+    dirty_text = f"""
     # Sample config file
-    aws_key = "AKIAIOSFODNN7EXAMPLE"
-    github_token = "ghp_1234567890abcdefghijklmnopqrstuvwx"
+    aws_key = "{aws_sample}"
+    github_token = "{gh_sample}"
     """
     findings = scan_content(dirty_text, "test_config.py")
     assert len(findings) >= 2

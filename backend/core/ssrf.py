@@ -6,7 +6,7 @@ enforces DNS pinning, manual redirect verification, 5s timeout, and 2MB payload 
 import ipaddress
 import socket
 import urllib.parse
-from typing import Optional, Tuple, Dict, Any
+from typing import Optional, Tuple, Dict
 import httpx
 
 # RFC 1918, RFC 3927, RFC 4193, RFC 4291, RFC 5735 forbidden CIDR ranges
@@ -117,7 +117,7 @@ def validate_url_against_ssrf(url_str: str) -> Tuple[bool, Optional[str]]:
 
     # Verify EVERY resolved IP
     for family, socktype, proto, canonname, sockaddr in addr_info:
-        ip_addr = sockaddr[0]
+        ip_addr = str(sockaddr[0])
         allowed, reason = is_ip_allowed(ip_addr)
         if not allowed:
             return False, f"Resolved IP {ip_addr} for {hostname_clean} rejected: {reason}"

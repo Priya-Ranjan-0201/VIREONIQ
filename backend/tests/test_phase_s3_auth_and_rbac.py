@@ -2,7 +2,6 @@ import uuid
 import time
 import pytest
 from httpx import AsyncClient, ASGITransport
-from datetime import datetime, timedelta, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from main import app
@@ -12,9 +11,7 @@ from core.security import (
     create_access_token,
     create_password_reset_token,
     decode_password_reset_token,
-    create_mfa_token,
-    decode_mfa_token,
-    get_password_hash
+    create_mfa_token
 )
 from core.mfa import (
     generate_totp_secret,
@@ -24,7 +21,7 @@ from core.mfa import (
     verify_and_burn_backup_code
 )
 from core.redis import redis_client
-from db.models import User, Role
+from db.models import User
 
 
 @pytest.mark.asyncio
@@ -153,7 +150,7 @@ async def test_password_reset_single_use_and_immediate_session_revocation(db_ses
             # 2. Issue a password reset token
             reset_token = create_password_reset_token(subject=user_id, email=test_user.email)
             payload = decode_password_reset_token(reset_token)
-            jti = payload["jti"]
+            assert payload["jti"]
             
             # 3. Redeem the reset token with a new strong password
             new_password = "NewStrongPassword2026!"

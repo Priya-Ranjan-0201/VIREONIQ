@@ -1,5 +1,5 @@
 import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
+from unittest.mock import patch
 
 from core.llm.orchestrator import (
     sanitize_and_fence_prompt,
