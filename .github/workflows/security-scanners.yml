@@ -2,7 +2,7 @@ name: Security Gauntlet Scanners (Phase S0)
 
 on:
   push:
-    branches: [ main, "secure/**" ]
+    branches: [ main, "secure/**", "wave-*/**" ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
