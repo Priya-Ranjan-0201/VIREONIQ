@@ -1,15 +1,14 @@
 import pytest
 import io
-import uuid
-from unittest.mock import AsyncMock, patch, MagicMock
+from unittest.mock import patch
 from fastapi import Request, HTTPException, UploadFile
 from fastapi.testclient import TestClient
 
 from main import app
 from core.config import settings
-from core.proxy import get_trusted_client_ip, is_ip_trusted_proxy
+from core.proxy import get_trusted_client_ip
 from core.redis import SafeRedis
-from core.qdrant import init_qdrant_client, MockQdrantClient
+from core.qdrant import init_qdrant_client
 from services.resume_service import read_and_validate_file_stream
 
 

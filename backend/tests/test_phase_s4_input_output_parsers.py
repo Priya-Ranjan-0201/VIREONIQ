@@ -1,12 +1,11 @@
 import pytest
-import io
 from unittest.mock import patch, MagicMock
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from core.ssrf import validate_url_against_ssrf
 from core.json_security import check_json_depth, safe_json_loads
-from services.resume_parser import parse_pdf, MAX_PDF_PAGES, MAX_EXTRACTED_CHARS
+from services.resume_parser import parse_pdf, MAX_PDF_PAGES
 from core.config import settings
 from main import global_exception_handler
 
@@ -30,14 +29,17 @@ def test_ssrf_blocks_private_and_loopback_ips():
 
 
 def test_ssrf_allows_public_urls():
+    import socket
     allowed_urls = [
         "https://api.github.com/webhooks",
         "https://hooks.slack.com/services/T00/B00/X00",
         "https://example.com/webhook-listener",
     ]
-    for url in allowed_urls:
-        is_valid, msg = validate_url_against_ssrf(url)
-        assert is_valid, f"Expected {url} to be allowed, but failed: {msg}"
+    fake_public_dns = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+    with patch("core.ssrf.socket.getaddrinfo", return_value=fake_public_dns):
+        for url in allowed_urls:
+            is_valid, msg = validate_url_against_ssrf(url)
+            assert is_valid, f"Expected {url} to be allowed, but failed: {msg}"
 
 
 def test_json_depth_limit_enforced():

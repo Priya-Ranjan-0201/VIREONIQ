@@ -6,7 +6,6 @@ from fastapi import status
 
 from main import app
 from core.config import settings
-from db.models import User, Session as UserSession, AuditLog
 from schemas.auth import UserRegisterRequest
 from services.auth_service import register_user
 

@@ -1,7 +1,7 @@
 import pytest
 import time
 from unittest.mock import patch, MagicMock, AsyncMock
-from jose import jwt, JWTError
+from jose import jwt
 from fastapi import HTTPException, status
 
 from core.security import decode_token, create_access_token
@@ -30,7 +30,8 @@ def test_jwt_none_algorithm_attack_rejected():
     # Construct attack token with alg=none
     header = {"alg": "none", "typ": "JWT"}
     payload = {"sub": "attacker_admin", "exp": int(time.time()) + 3600, "type": "access"}
-    import base64, json
+    import base64
+    import json
     h_b64 = base64.urlsafe_b64encode(json.dumps(header).encode()).decode().rstrip("=")
     p_b64 = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode().rstrip("=")
     forged_token = f"{h_b64}.{p_b64}."

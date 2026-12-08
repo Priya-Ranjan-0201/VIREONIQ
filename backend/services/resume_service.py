@@ -126,35 +126,29 @@ async def process_and_score_resume(
             detail=f"Failed to extract text from resume: {str(exc)}"
         )
 
-    # Heuristic content guard
-    if not resume_parser.looks_like_resume(raw_text):
+    # Extract structured sections & validate resume content
+    sections = resume_parser.extract_sections(raw_text)
+    page_count = resume_parser.get_page_count(file_bytes, detected_mime)
+    if not resume_parser.is_valid_resume(sections, raw_text, page_count):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="The uploaded document does not appear to be a valid resume/CV. Please upload a PDF or DOCX file containing relevant details (such as experience, education, projects, or skills)."
         )
 
     # Calculate Evaluation Scores
-    score_data = resume_scorer.score_resume(raw_text, target_role)
+    score_data, entities = resume_scorer.analyze_resume(sections, target_role)
 
     # Persist in DB
     resume_record = await crud_resume.create_resume(
         db,
         user_id=current_user.id,
-        filename=safe_filename,
         storage_key=storage_key,
-        raw_text=raw_text,
-        score_data=score_data
+        mime_type=detected_mime,
+        parsed_data=sections,
     )
+    await crud_resume.create_resume_score(db, resume_record.id, score_data)
+    if entities:
+        await crud_resume.create_resume_entities(db, resume_record.id, entities)
+    await db.commit()
 
-    return [
-        {
-            "id": resume_record.id,
-            "filename": safe_filename,
-            "target_role": target_role,
-            "ats_score": score_data.get("overall_score", 0),
-            "matched_keywords": score_data.get("matched_skills", []),
-            "missing_keywords": score_data.get("missing_skills", []),
-            "formatting_issues": score_data.get("formatting_feedback", []),
-            "created_at": resume_record.created_at
-        }
-    ]
+    return await crud_resume.get_user_resumes(db, current_user.id)

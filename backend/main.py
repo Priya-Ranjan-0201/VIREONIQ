@@ -4,8 +4,6 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.cors import CORSMiddleware
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 import sentry_sdk
@@ -18,7 +16,7 @@ from core.config import settings
 from api.api_v1.router import api_router
 from core.logging import LoggingMiddleware
 from core.observability import ObservabilityMiddleware, metrics_registry
-from core.rate_limit import limiter, rate_limit_key_func, rate_limit_exceeded_handler
+from core.rate_limit import limiter, rate_limit_exceeded_handler
 from db.session import engine
 
 logger = structlog.get_logger("vireoniq.main")
