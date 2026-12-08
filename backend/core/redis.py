@@ -1,3 +1,4 @@
+import asyncio
 import time
 from typing import Any, Dict, Optional
 import redis.asyncio as redis
@@ -14,6 +15,7 @@ class SafeRedis:
     def __init__(self, url: str, retry_cooldown_seconds: float = 30.0):
         self._url = url
         self._client: Optional[Any] = None
+        self._client_loop: Optional[asyncio.AbstractEventLoop] = None
         self._fallback_store: Dict[str, Any] = {}
         self._fallback_expiry: Dict[str, float] = {}
         self._disabled_until: float = 0.0
@@ -26,6 +28,10 @@ class SafeRedis:
                 socket_connect_timeout=0.5,
                 socket_timeout=0.5,
             )
+            try:
+                self._client_loop = asyncio.get_running_loop()
+            except RuntimeError:
+                self._client_loop = None
             logger.info("redis_client_initialized")
         except Exception as e:
             logger.warning("redis_init_failed", error=str(e), fallback="in_memory")
@@ -40,10 +46,18 @@ class SafeRedis:
     def _is_temporarily_disabled(self) -> bool:
         if self._client is None:
             return True
-        if self._disabled_until <= 0.0:
-            return False
-        if time.monotonic() >= self._disabled_until:
+        if self._disabled_until > 0.0:
+            if time.monotonic() < self._disabled_until:
+                return True
             self._disabled_until = 0.0
+            self._client_loop = None
+
+        try:
+            running_loop = asyncio.get_running_loop()
+        except RuntimeError:
+            running_loop = None
+
+        if running_loop is not None and self._client_loop is not running_loop:
             try:
                 self._client = redis.from_url(
                     self._url,
@@ -52,10 +66,10 @@ class SafeRedis:
                     socket_connect_timeout=0.5,
                     socket_timeout=0.5,
                 )
+                self._client_loop = running_loop
             except Exception:
                 pass
-            return False
-        return True
+        return False
 
     def _trip_circuit(self, operation: str, err: Exception) -> None:
         logger.warning(
