@@ -1,6 +1,6 @@
 {
   "run_name": "baseline_eval",
-  "timestamp": "2026-11-27T20:21:02.063609+00:00",
+  "timestamp": "2026-12-08T17:25:36.443559+00:00",
   "sample_size": 3,
   "metrics": {
     "recall_at_5": {

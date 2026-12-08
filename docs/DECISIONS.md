@@ -238,6 +238,21 @@ This log records significant architectural, security, stack, and methodology dec
   - Clear, unambiguous operational instructions for the product owner.
   - Product is safe, honest, and ready for staged public rollout.
 
+---
+
+## Decision 015: Master Plan Consolidation, PyJWT/Argon2 Migration, and College-First Strategy
+
+- **Status**: Accepted
+- **Date**: 2026-12-08
+- **Context**: `docs/MASTER_PLAN.md` and `docs/COMPANY_BUILD_STRATEGY.md` supersede older planning/readiness reports. `python-jose` and `passlib` carried maintenance/advisory risks, and `placement_probability` (`overall * 0.8` fallback) risked presenting heuristic estimates as hiring probabilities.
+- **Decision**:
+  - Replace `python-jose` with `PyJWT[crypto]==2.15.1` and `passlib` with `argon2-cffi==25.1.0` directly, preserving RS256 and dual-key rotation.
+  - Remove `placement_probability` and `overall * 0.8` fallbacks across backend/frontend, replacing them with `"Readiness Estimate (Heuristic)"`, uncertainty intervals, and a blocking CI honesty gate.
+  - Keep existing `LICENSE` intact pending explicit owner instruction to change it.
+  - Focus initial commercial rollout on a single-college pilot (`docs/COMPANY_BUILD_STRATEGY.md`).
+- **Consequences**:
+  - `pip-audit` passes with zero known vulnerabilities; CI enforces security and product-honesty gates on every push.
+
 
 
 
