@@ -14,7 +14,7 @@ from api.api_v1.endpoints import (
       career_twin, career_goals, roles_intelligence, assessments, interventions,
       passport, recruiter_intelligence, workforce_intelligence, ai_orchestration,
        privacy_security, outcomes_analytics, platform_developer, autonomous_os,
-       convergence_certification, mnc_interview, system, honeytoken, users, abuse
+       convergence_certification, mnc_interview, system, honeytoken, users, abuse, practice
 )
 
 api_router = APIRouter()
@@ -79,6 +79,7 @@ api_router.include_router(employer_b2b.router, prefix="/employer-b2b", tags=["em
 api_router.include_router(resume_ab.router, prefix="/resume-ab", tags=["resume-ab"])
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
 api_router.include_router(career_rebirth.router, prefix="/rebirth", tags=["rebirth"])
+api_router.include_router(practice.router, prefix="/practice", tags=["practice"])
 api_router.include_router(multilingual.router, prefix="/multilingual", tags=["multilingual"])
 api_router.include_router(bias_detector.router, prefix="/routing", tags=["routing"])
 api_router.include_router(mentors.router, prefix="/mentors", tags=["mentors"])

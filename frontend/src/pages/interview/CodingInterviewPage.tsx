@@ -2,8 +2,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import Editor from "@monaco-editor/react";
-import { Activity, BrainCircuit, CheckCircle2, Code2, Play, RotateCcw, Send, Terminal } from "lucide-react";
+import { Activity, BrainCircuit, CheckCircle2, Code2, Flag, Play, RefreshCw, RotateCcw, Send, Terminal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import api from "../../lib/axios";
 import { useCodeStore } from "../../store/codeStore";
 import { useInterviewStore } from "../../store/interviewStore";
 import { CODING_LANGUAGES, type LanguageConfig, PROBLEM_PRESETS, type ProblemPreset } from "./codingInterviewData";
@@ -25,10 +26,58 @@ export const CodingInterviewPage = () => {
     return CODING_LANGUAGES[0];
   };
 
+  const pickNonRepeatingPreset = (): ProblemPreset => {
+    try {
+      const lastId = sessionStorage.getItem('vireoniq_last_preset_id');
+      const candidates = PROBLEM_PRESETS.filter(p => p.id !== lastId);
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)] || PROBLEM_PRESETS[0];
+      sessionStorage.setItem('vireoniq_last_preset_id', chosen.id);
+      return chosen;
+    } catch {
+      return PROBLEM_PRESETS[Math.floor(Math.random() * PROBLEM_PRESETS.length)];
+    }
+  };
+
   const [chatInput, setChatInput] = useState("");
-  const [selectedProblem, setSelectedProblem] = useState<ProblemPreset>(PROBLEM_PRESETS[0]);
+  const [selectedProblem, setSelectedProblem] = useState<ProblemPreset>(() => pickNonRepeatingPreset());
+  const [serverQuestionId, setServerQuestionId] = useState<string | null>(null);
   const [selectedLanguage, setSelectedLanguage] = useState<LanguageConfig>(getPreferredLang());
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  const loadServerQuestion = async (excludeId?: string | null) => {
+    const langKey = getPreferredLang().key;
+    try {
+      const res = await api.post('/practice/next', {
+        category: 'coding',
+        exclude_question_id: excludeId || undefined,
+      });
+      if (res.data && res.data.id) {
+        const diffUpper = String(res.data.difficulty || 'medium').toUpperCase();
+        const mappedDifficulty: ProblemPreset['difficulty'] =
+          diffUpper === 'EASY' || diffUpper === 'HARD' ? diffUpper : 'MEDIUM';
+        const mapped: ProblemPreset = {
+          id: res.data.id,
+          title: res.data.title,
+          difficulty: mappedDifficulty,
+          category: res.data.topic || 'Algorithms',
+          description: res.data.prompt,
+          constraints: ['Time and space complexity optimal for interview constraints'],
+          examples: [],
+          starterCodes: res.data.starter_codes || {},
+        };
+        setServerQuestionId(res.data.id);
+        setSelectedProblem(mapped);
+        setSourceCode(mapped.starterCodes[langKey] || mapped.starterCodes.python || '');
+        return;
+      }
+    } catch {
+      // Offline / unauthenticated fallback still rotates away from previous preset
+    }
+    const nextPreset = pickNonRepeatingPreset();
+    setServerQuestionId(null);
+    setSelectedProblem(nextPreset);
+    setSourceCode(nextPreset.starterCodes[langKey] || nextPreset.starterCodes.python || '');
+  };
 
   useEffect(() => {
     fetchLanguages();
@@ -38,14 +87,15 @@ export const CodingInterviewPage = () => {
 
     if (status === 'idle') {
       startInterview({
-        target_role: "Senior Software Engineer", 
+        target_role: "Senior Software Engineer",
         difficulty_level: 4.0,
         session_mode: "coding"
       });
     }
 
-    const initialCode = PROBLEM_PRESETS[0].starterCodes[initLang.key] || PROBLEM_PRESETS[0].starterCodes.python || "";
+    const initialCode = selectedProblem.starterCodes[initLang.key] || selectedProblem.starterCodes.python || "";
     setSourceCode(initialCode);
+    void loadServerQuestion();
   }, []);
 
   useEffect(() => {
@@ -89,6 +139,16 @@ export const CodingInterviewPage = () => {
     const outputString = executionResult ? `\n\nExecution Output:\n${executionResult.stdout || executionResult.compile_output || 'No output'}` : '';
     const payload = `Here is my solution for ${selectedProblem.title} implemented in ${selectedLanguage.name}:\n\`\`\`${selectedLanguage.monacoLang}\n${sourceCode}\n\`\`\`${outputString}`;
     submitAnswer(payload);
+    if (serverQuestionId) {
+      void api.post('/practice/submit', { question_id: serverQuestionId, status: 'solved', submitted_answer: sourceCode }).catch(() => {});
+    }
+  };
+
+  const handleReportQuestion = () => {
+    if (!serverQuestionId) return;
+    void api.post('/practice/report', { question_id: serverQuestionId, reason: 'Unclear or broken problem statement' })
+      .then(() => loadServerQuestion(serverQuestionId))
+      .catch(() => {});
   };
 
   return (
@@ -132,6 +192,16 @@ export const CodingInterviewPage = () => {
               </option>
             ))}
           </select>
+
+          <Button variant="outline" size="sm" onClick={() => void loadServerQuestion(serverQuestionId)} className="rounded-xl border-white/10 text-xs">
+            <RefreshCw className="w-3.5 h-3.5 mr-1" /> New Question
+          </Button>
+
+          {serverQuestionId && (
+            <Button variant="outline" size="sm" onClick={handleReportQuestion} className="rounded-xl border-amber-500/30 text-amber-300 text-xs">
+              <Flag className="w-3.5 h-3.5 mr-1" /> Report
+            </Button>
+          )}
 
           <Button variant="outline" size="sm" onClick={reset} className="rounded-xl border-white/10 text-xs">
             <RotateCcw className="w-3.5 h-3.5 mr-1" /> Reset
