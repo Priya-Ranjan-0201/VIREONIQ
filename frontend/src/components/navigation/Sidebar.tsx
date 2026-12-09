@@ -1,134 +1,40 @@
+import { useFeatureFlagStore } from '@/lib/featureFlags';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/authStore';
 import {
-    Activity,
-    Award,
-    BarChart3,
-    BookOpen,
-    Brain,
-    Briefcase,
-    Building2,
-    Calendar,
-    ClipboardList,
     Code2,
-    Compass,
-    Cpu,
-    CreditCard,
-    Crown, Dna,
-    DollarSign,
-    Eye,
-    FileText,
-    Flame,
-    Globe,
     LayoutDashboard,
     LogOut,
     MessageSquare,
-    Mic,
-    Navigation,
-    RefreshCw,
     Settings,
-    ShieldCheck,
     Sparkles,
     Target,
-    TrendingUp,
-    Trophy,
-    Users2,
     X,
-    Zap
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
-const navSections = [
+interface NavItem {
+  name: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  badge?: string;
+  flagKey?: string;
+}
+
+const navSections: { label: string; items: NavItem[] }[] = [
   {
-    label: 'Core intelligence',
+    label: 'College MVP',
     items: [
-      { name: 'Dashboard', href: '/app/dashboard', icon: LayoutDashboard },
-      { name: 'Daily Career OS', href: '/app/career-os', icon: Compass },
-      { name: 'Career Digital Twin', href: '/app/career-twin', icon: Brain },
-      { name: 'Career GPS', href: '/app/career-gps', icon: Navigation },
-      { name: 'Community Hub', href: '/app/community', icon: Flame },
+      { name: 'Dashboard', href: '/app/dashboard', icon: LayoutDashboard, flagKey: 'career_readiness_engine' },
+      { name: 'ATS Resume Check', href: '/app/ats-score', icon: Sparkles, flagKey: 'ats_resume_studio' },
+      { name: 'JD Match Engine', href: '/app/jd-match', icon: Target, flagKey: 'jd_matcher' },
+      { name: 'Interview Practice', href: '/app/interview', icon: MessageSquare, flagKey: 'interview_studio' },
+      { name: 'Coding Practice', href: '/app/coding-interview', icon: Code2, flagKey: 'coding_practice_mvp' },
     ],
   },
   {
-    label: 'Resume & documents',
+    label: 'Account',
     items: [
-      { name: 'Resume Score (NLP)', href: '/app/resume', icon: FileText },
-      { name: 'ATS Compatibility', href: '/app/ats-score', icon: Sparkles, badge: '90+' },
-      { name: 'JD Match Engine', href: '/app/jd-match', icon: Target },
-      { name: 'AI STAR Rewriter', href: '/app/resume-rewriter', icon: Sparkles },
-      { name: 'AI Resume Builder', href: '/app/resume-builder', icon: Sparkles },
-      { name: 'Gap Analysis', href: '/app/gap-analysis', icon: Target },
-    ],
-  },
-  {
-    label: 'Interview studio',
-    items: [
-      { name: 'MNC Interview Studio', href: '/app/mnc-interview', icon: Cpu, badge: 'MNC' },
-      { name: 'Adaptive Assessment', href: '/app/assessment', icon: Brain },
-      { name: 'AI Interview Simulator', href: '/app/interview', icon: MessageSquare },
-      { name: 'Voice Mode', href: '/app/voice-interview', icon: Mic },
-      { name: 'Coding Sandbox', href: '/app/coding-interview', icon: Code2 },
-      { name: 'P2P Matchmaker', href: '/app/p2p-mock', icon: Users2 },
-      { name: 'Company Profiles', href: '/app/company-profiles', icon: Building2 },
-      { name: 'Cognitive Load', href: '/app/cognitive-load', icon: Activity },
-    ],
-  },
-  {
-    label: 'Market & portfolio',
-    items: [
-      { name: 'Developer Portfolio', href: '/app/portfolio', icon: Code2 },
-      { name: 'Salary Predictor', href: '/app/salary-predictor', icon: DollarSign },
-      { name: 'Market Intelligence', href: '/app/market-intelligence', icon: TrendingUp },
-      { name: 'Psychometric DNA', href: '/app/psychometric-dna', icon: Dna },
-      { name: 'Skill Credential', href: '/app/credential', icon: Award },
-      { name: 'Talent Passport', href: '/app/passport', icon: ShieldCheck },
-      { name: 'Benchmarks', href: '/app/benchmarks', icon: BarChart3 },
-    ],
-  },
-  {
-    label: 'Learning & growth',
-    items: [
-      { name: 'Syllabus Optimizer', href: '/app/syllabus-optimizer', icon: BookOpen },
-      { name: 'Micro-Internships', href: '/app/micro-internships', icon: Briefcase },
-      { name: 'Skill Decay Tracker', href: '/app/skill-decay', icon: Brain },
-      { name: 'Prep Calendar', href: '/app/prep-calendar', icon: Calendar },
-      { name: 'Career Rebirth', href: '/app/rebirth', icon: RefreshCw },
-      { name: 'Language Bridge', href: '/app/language-bridge', icon: Globe },
-      { name: 'High School Trajectory', href: '/app/highschool', icon: BookOpen },
-    ],
-  },
-  {
-    label: 'Gamification & rewards',
-    items: [
-      { name: 'Gamification Hub', href: '/app/gamification', icon: Trophy },
-      { name: 'Global Leaderboard', href: '/app/leaderboard', icon: Crown },
-    ],
-  },
-  {
-    label: 'Opportunities & mentors',
-    items: [
-      { name: 'Opportunities', href: '/app/opportunities', icon: Briefcase },
-      { name: 'Application Tracker', href: '/app/applications', icon: ClipboardList },
-      { name: 'Offer Comparison', href: '/app/offer-comparison', icon: ClipboardList },
-      { name: 'Offer Negotiator', href: '/app/offer-negotiator', icon: Zap },
-      { name: 'Routing Intelligence', href: '/app/routing-intelligence', icon: Navigation },
-      { name: 'Mentor Network', href: '/app/mentors', icon: Users2 },
-      { name: 'Company Truth DB', href: '/app/truth', icon: ClipboardList },
-      { name: 'Employer Truth Score', href: '/app/employer-truth', icon: Trophy },
-    ],
-  },
-  {
-    label: 'Admin & portal',
-    items: [
-      { name: 'College Admin', href: '/app/college-admin', icon: Building2 },
-      { name: 'Parent View', href: '/app/parent-view', icon: Eye },
-      { name: 'Talent Discovery', href: '/app/recruiter-dashboard', icon: ShieldCheck },
-    ],
-  },
-  {
-    label: 'Settings & account',
-    items: [
-      { name: 'Billing & Plans', href: '/app/billing', icon: CreditCard },
       { name: 'Settings & Security', href: '/app/settings', icon: Settings },
     ],
   },
@@ -137,6 +43,14 @@ const navSections = [
 export const Sidebar = ({ onClose }: { onClose?: () => void }) => {
   const location = useLocation();
   const { user, logout } = useAuthStore();
+  const isEnabled = useFeatureFlagStore((s) => s.isEnabled);
+
+  const visibleSections = navSections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !item.flagKey || isEnabled(item.flagKey)),
+    }))
+    .filter((section) => section.items.length > 0);
 
   return (
     <aside className="w-full h-full border-r border-slate-200/90 dark:border-white/[0.08] bg-[#f5f7fa] dark:bg-[#07080d] flex flex-col overflow-hidden transition-colors">
@@ -167,7 +81,7 @@ export const Sidebar = ({ onClose }: { onClose?: () => void }) => {
 
       {/* Navigation Sections */}
       <nav className="flex-1 px-3 py-3 overflow-y-auto custom-scrollbar space-y-4">
-        {navSections.map((section) => (
+        {visibleSections.map((section) => (
           <div key={section.label} className="space-y-0.5">
             <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 px-2.5 py-1">
               {section.label}
@@ -178,6 +92,7 @@ export const Sidebar = ({ onClose }: { onClose?: () => void }) => {
                 <Link
                   key={item.name}
                   to={item.href}
+                  data-testid="sidebar-nav-item"
                   className={cn(
                     "flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors duration-150 group text-xs",
                     isActive

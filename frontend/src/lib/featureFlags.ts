@@ -13,6 +13,7 @@ export const DEFAULT_CLIENT_FLAGS: FeatureFlagsMap = {
   ats_resume_studio: true,
   jd_matcher: true,
   interview_studio: true,
+  coding_practice_mvp: true,
   career_readiness_engine: true,
   bullet_section_rewriter: true,
 
