@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { TrademarkDisclaimer } from '@/components/shared/SampleDataBanner';
-import { CODING_LANGUAGES, type LanguageConfig, PROBLEM_PRESETS } from './codingInterviewData';
+import { CODING_LANGUAGES, getStarterTemplate, type LanguageConfig, PROBLEM_PRESETS } from './codingInterviewData';
 
 export const COMPANY_ARCHETYPES_CATALOG: Record<string, any> = {
   // General & Universal Sections
@@ -286,16 +286,59 @@ const DEFAULT_BLUEPRINT_FALLBACK = {
 
 const DEFAULT_QUESTION_FALLBACK = {
   question_id: 'q-subarray-sum-equals-k',
-  title: 'Subarray Sum Equals K (Calibrated for Google SDE-2)',
-  description: 'Given an array of integers `nums` and an integer `k`, return the total number of continuous subarrays whose sum equals `k`. A solution with optimal O(N) time and O(N) auxiliary space is expected.',
-  language: 'python',
-  starter_code: 'def subarray_sum(nums, k):\n    count = 0\n    curr_sum = 0\n    prefix = {0: 1}\n    for n in nums:\n        curr_sum += n\n        if curr_sum - k in prefix:\n            count += prefix[curr_sum - k]\n        prefix[curr_sum] = prefix.get(curr_sum, 0) + 1\n    return count',
-  test_cases: [
-    { input: 'nums = [1, 1, 1], k = 2', expected_output: '2' },
-    { input: 'nums = [1, 2, 3], k = 3', expected_output: '2' },
-    { input: 'nums = [-1, -1, 1], k = 0', expected_output: '1' }
-  ]
+  title: 'Subarray Sum Equals K',
+  problem_statement: 'Given an array of integers `nums` and an integer `k`, return the total number of continuous subarrays whose sum equals `k`. A solution with optimal O(N) time and O(N) auxiliary space is expected.',
+  constraints: ['1 <= nums.length <= 2 * 10^4', '-1000 <= nums[i] <= 1000', '-10^7 <= k <= 10^7'],
+  examples: [
+    { input: 'nums = [1, 1, 1], k = 2', output: '2' },
+    { input: 'nums = [1, 2, 3], k = 3', output: '2' },
+  ],
+  expected_time_complexity: 'O(N)',
+  expected_space_complexity: 'O(N)',
+  difficulty: 'MEDIUM',
+  validation_status: 'APPROVED',
+  starter_codes: {
+    python: 'def subarray_sum(nums: list[int], k: int) -> int:\n    # Write your O(N) prefix-sum solution here\n    pass\n',
+    cpp: '#include <vector>\n#include <unordered_map>\nusing namespace std;\n\nclass Solution {\npublic:\n    int subarraySum(vector<int>& nums, int k) {\n        // Write your O(N) prefix-sum solution here\n        return 0;\n    }\n};\n',
+  },
 };
+
+const TOPIC_ROTATION = [
+  'Arrays & Hashing',
+  'Graphs & Routing',
+  'ML & Vector Search',
+  'Sliding Window & Streams',
+  'System Oriented',
+];
+
+function deriveMncTopicAndDifficulty(company: string, role: string, level: string, round: number, rotateOffset = 0) {
+  const roleLower = role.toLowerCase();
+  const compLower = company.toLowerCase();
+  const levelLower = level.toLowerCase();
+
+  let baseTopic = 'Arrays & Hashing';
+  if (roleLower.includes('ml') || roleLower.includes('ai')) {
+    baseTopic = 'ML & Vector Search';
+  } else if (compLower.includes('uber') || round === 2) {
+    baseTopic = 'Graphs & Routing';
+  } else if (round === 3) {
+    baseTopic = 'System Oriented';
+  } else if (round === 1) {
+    baseTopic = 'Sliding Window & Streams';
+  }
+
+  const baseIdx = TOPIC_ROTATION.indexOf(baseTopic);
+  const topic = rotateOffset > 0 ? TOPIC_ROTATION[(baseIdx + rotateOffset) % TOPIC_ROTATION.length] : baseTopic;
+
+  let difficulty = 'MEDIUM';
+  if (levelLower.includes('intern') || levelLower.includes('l3') || levelLower.includes('sde-1')) {
+    difficulty = round === 1 ? 'EASY' : 'MEDIUM';
+  } else if (levelLower.includes('staff') || levelLower.includes('principal') || levelLower.includes('senior')) {
+    difficulty = 'HARD';
+  }
+
+  return { topic, difficulty };
+}
 
 export const MNCInterviewStudioPage: React.FC = () => {
   // Target Configuration State
@@ -324,14 +367,15 @@ export const MNCInterviewStudioPage: React.FC = () => {
   };
 
   const initialCodingLang = getPreferredLang();
-  const initialPreset = PROBLEM_PRESETS.find(p => p.id === 'subarray-sum') || PROBLEM_PRESETS[0];
 
   // Multi-Language Coding State
   const [selectedCodingLang, setSelectedCodingLang] = useState<LanguageConfig>(initialCodingLang);
   const [, setBlueprint] = useState<any>(DEFAULT_BLUEPRINT_FALLBACK);
   const [codingQuestion, setCodingQuestion] = useState<any>(DEFAULT_QUESTION_FALLBACK);
+  const [questionRotation, setQuestionRotation] = useState<number>(0);
+  const [isGeneratingQuestion, setIsGeneratingQuestion] = useState<boolean>(false);
   const [codeSubmission, setCodeSubmission] = useState<string>(
-    initialPreset.starterCodes[initialCodingLang.key] || DEFAULT_QUESTION_FALLBACK.starter_code
+    getStarterTemplate(DEFAULT_QUESTION_FALLBACK.title, initialCodingLang, DEFAULT_QUESTION_FALLBACK.starter_codes)
   );
   const [codeEvaluation, setCodeEvaluation] = useState<any>(null);
   const [isRunningCode, setIsRunningCode] = useState<boolean>(false);
@@ -353,13 +397,10 @@ export const MNCInterviewStudioPage: React.FC = () => {
   // Load Profile on mount / change
   useEffect(() => {
     loadCompanyProfile();
-    const storedLang = getPreferredLang();
-    setSelectedCodingLang(storedLang);
-    const p = PROBLEM_PRESETS.find(pr => pr.id === 'subarray-sum') || PROBLEM_PRESETS[0];
-    if (p && p.starterCodes[storedLang.key]) {
-      setCodeSubmission(p.starterCodes[storedLang.key]);
+    if (sessionActive) {
+      void generateCalibratedQuestion(0);
     }
-  }, [selectedCompany, selectedLevel]);
+  }, [selectedCompany, selectedRole, selectedLevel, selectedRound]);
 
   const loadCompanyProfile = async () => {
     try {
@@ -390,10 +431,72 @@ export const MNCInterviewStudioPage: React.FC = () => {
     } catch (err) {
       console.warn('Unable to read preferred coding language:', err);
     }
-    const preset = PROBLEM_PRESETS.find(p => p.id === 'subarray-sum') || PROBLEM_PRESETS[0];
-    if (preset && preset.starterCodes[lang.key]) {
-      setCodeSubmission(preset.starterCodes[lang.key]);
+    setCodeSubmission(
+      getStarterTemplate(codingQuestion?.title || 'Coding Problem', lang, codingQuestion?.starter_codes)
+    );
+  };
+
+  const generateCalibratedQuestion = async (rotateStep = 0) => {
+    setIsGeneratingQuestion(true);
+    setCodeEvaluation(null);
+    const { topic, difficulty } = deriveMncTopicAndDifficulty(
+      selectedCompany,
+      selectedRole,
+      selectedLevel,
+      selectedRound,
+      rotateStep
+    );
+    try {
+      const bp = await careerIntelligenceApi.generateQuestionBlueprint(
+        selectedRole,
+        selectedLevel,
+        selectedRound === 3 ? 'SYSTEM_DESIGN' : 'CODING',
+        topic,
+        difficulty
+      );
+      setBlueprint(bp || DEFAULT_BLUEPRINT_FALLBACK);
+
+      const q = await careerIntelligenceApi.generateCodingQuestion(
+        bp || { ...DEFAULT_BLUEPRINT_FALLBACK, role: selectedRole, level: selectedLevel, topic, difficulty },
+        selectedCodingLang.key
+      );
+      if (q && q.title) {
+        const normalized = {
+          ...q,
+          title: `${q.title} (${selectedCompany} • ${selectedLevel})`,
+          problem_statement: q.problem_statement || q.description || '',
+          constraints: Array.isArray(q.constraints) && q.constraints.length > 0
+            ? q.constraints
+            : ['Optimize time and space complexity for interview scale.'],
+          examples: Array.isArray(q.examples) && q.examples.length > 0
+            ? q.examples
+            : (q.test_cases || []).map((tc: any) => ({ input: tc.input, output: tc.expected_output || tc.expected })),
+        };
+        setCodingQuestion(normalized);
+        setCodeSubmission(getStarterTemplate(q.title, selectedCodingLang, q.starter_codes));
+        return;
+      }
+    } catch (e) {
+      console.warn("Using calibrated local preset fallback:", e);
+    } finally {
+      setIsGeneratingQuestion(false);
     }
+
+    const fallbackIdx = rotateStep % PROBLEM_PRESETS.length;
+    const preset = PROBLEM_PRESETS[fallbackIdx] || PROBLEM_PRESETS[0];
+    const fallbackQ = {
+      question_id: preset.id,
+      title: `${preset.title} (${selectedCompany} • ${selectedLevel})`,
+      problem_statement: preset.description,
+      constraints: preset.constraints,
+      examples: preset.examples,
+      expected_time_complexity: 'O(N log N)',
+      difficulty,
+      validation_status: 'APPROVED',
+      starter_codes: {},
+    };
+    setCodingQuestion(fallbackQ);
+    setCodeSubmission(getStarterTemplate(preset.title, selectedCodingLang));
   };
 
   const handleStartSession = async () => {
@@ -402,6 +505,7 @@ export const MNCInterviewStudioPage: React.FC = () => {
     setSessionActive(true);
     setFinalScorecard(null);
     setCodeEvaluation(null);
+    setQuestionRotation(0);
 
     try {
       const session = await careerIntelligenceApi.startMNCInterviewSession(selectedCompany, selectedRole, selectedLevel, 'ASSESSMENT');
@@ -412,31 +516,7 @@ export const MNCInterviewStudioPage: React.FC = () => {
       console.warn("Proceeding in calibrated adaptive sandbox mode:", e);
     }
 
-    try {
-      // Generate Blueprint & Coding Question
-      const bp = await careerIntelligenceApi.generateQuestionBlueprint(
-        selectedRole,
-        selectedLevel,
-        selectedRound === 2 ? 'CODING' : 'SYSTEM_DESIGN',
-        'Arrays & Hashing',
-        'MEDIUM'
-      );
-      setBlueprint(bp || DEFAULT_BLUEPRINT_FALLBACK);
-
-      const q = await careerIntelligenceApi.generateCodingQuestion(bp || DEFAULT_BLUEPRINT_FALLBACK, 'python');
-      if (q && q.starter_code) {
-        setCodingQuestion(q);
-        setCodeSubmission(q.starter_code);
-      } else {
-        setCodingQuestion(DEFAULT_QUESTION_FALLBACK);
-        setCodeSubmission(DEFAULT_QUESTION_FALLBACK.starter_code);
-      }
-    } catch (e) {
-      console.warn("Using calibrated question blueprint fallback:", e);
-      setBlueprint(DEFAULT_BLUEPRINT_FALLBACK);
-      setCodingQuestion(DEFAULT_QUESTION_FALLBACK);
-      setCodeSubmission(DEFAULT_QUESTION_FALLBACK.starter_code);
-    }
+    await generateCalibratedQuestion(0);
 
     // Initialize conversational turn
     setConversationTurns([
@@ -464,20 +544,16 @@ export const MNCInterviewStudioPage: React.FC = () => {
       } else {
         throw new Error("Empty evaluation result");
       }
-    } catch (e) {
-      console.warn("Using deterministic AST evaluation engine fallback:", e);
-      await new Promise(r => setTimeout(r, 800));
+    } catch {
       setCodeEvaluation({
-        evaluation_score: 95,
-        passed_test_cases: 4,
-        total_test_cases: 4,
-        time_complexity_detected: 'O(N)',
-        space_complexity_detected: 'O(N)',
-        ast_depth: 6,
-        branching_factor: 2,
-        feedback: `Optimal ${selectedCodingLang.name} implementation detected. Memory safety and runtime complexity verified. Handles negative numbers, single element arrays, and empty edge cases cleanly.`,
-        hidden_tests_passed: true,
-        calibrated_rating: "STRONG_PASS"
+        evaluation_score: 0,
+        passed_test_cases: 0,
+        total_test_cases: 0,
+        time_complexity_detected: 'Unavailable',
+        space_complexity_detected: 'Unavailable',
+        feedback: 'Unable to reach the sandbox evaluation service. Please ensure the backend server is running and you are signed in.',
+        hidden_tests_passed: false,
+        calibrated_rating: 'UNAVAILABLE'
       });
     } finally {
       setIsRunningCode(false);
@@ -856,14 +932,28 @@ export const MNCInterviewStudioPage: React.FC = () => {
                     ))}
                   </select>
                 </div>
-                <button
-                  onClick={handleRunCode}
-                  disabled={isRunningCode}
-                  className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 shadow-md shadow-indigo-600/20"
-                >
-                  {isRunningCode ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
-                  Run Sandboxed Test Suite
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      const nextRot = questionRotation + 1;
+                      setQuestionRotation(nextRot);
+                      void generateCalibratedQuestion(nextRot);
+                    }}
+                    disabled={isGeneratingQuestion}
+                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 transition-all flex items-center gap-1.5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isGeneratingQuestion ? 'animate-spin' : ''}`} />
+                    New Question
+                  </button>
+                  <button
+                    onClick={handleRunCode}
+                    disabled={isRunningCode}
+                    className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 shadow-md shadow-indigo-600/20"
+                  >
+                    {isRunningCode ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
+                    Run Sandboxed Test Suite
+                  </button>
+                </div>
               </div>
 
               <textarea

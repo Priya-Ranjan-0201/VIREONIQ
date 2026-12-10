@@ -39,7 +39,15 @@ CANONICAL_CODING_TEMPLATES = {
         "expected_time": "O(N)",
         "expected_space": "O(N)",
         "acceptable_range": "O(N) to O(N log N)",
-        "edge_cases": ["All zeros", "Negative prefix sums", "k does not exist"]
+        "edge_cases": ["All zeros", "Negative prefix sums", "k does not exist"],
+        "starter_codes": {
+            "python": "def subarray_sum(nums: list[int], k: int) -> int:\n    # Write your O(N) prefix-sum solution here\n    pass\n",
+            "cpp": "#include <vector>\n#include <unordered_map>\nusing namespace std;\n\nclass Solution {\npublic:\n    int subarraySum(vector<int>& nums, int k) {\n        // Write your O(N) prefix-sum solution here\n        return 0;\n    }\n};\n",
+            "java": "import java.util.*;\n\npublic class Solution {\n    public int subarraySum(int[] nums, int k) {\n        // Write your O(N) prefix-sum solution here\n        return 0;\n    }\n}\n",
+            "javascript": "function subarraySum(nums, k) {\n  // Write your O(N) prefix-sum solution here\n  return 0;\n}\n",
+            "typescript": "function subarraySum(nums: number[], k: number): number {\n  // Write your O(N) prefix-sum solution here\n  return 0;\n}\n",
+            "go": "func subarraySum(nums []int, k int) int {\n    // Write your O(N) prefix-sum solution here\n    return 0\n}\n",
+        },
     },
     "System Oriented": {
         "title": "LRU Cache with TTL Eviction Strategy",
@@ -52,7 +60,78 @@ CANONICAL_CODING_TEMPLATES = {
         "expected_time": "O(1)",
         "expected_space": "O(capacity)",
         "acceptable_range": "O(1)",
-        "edge_cases": ["Capacity 1", "Duplicate key update", "Get on nonexistent key"]
+        "edge_cases": ["Capacity 1", "Duplicate key update", "Get on nonexistent key"],
+        "starter_codes": {
+            "python": "class LRUCache:\n    def __init__(self, capacity: int):\n        pass\n\n    def get(self, key: int) -> int:\n        return -1\n\n    def put(self, key: int, value: int) -> None:\n        pass\n",
+            "cpp": "#include <unordered_map>\n#include <list>\nusing namespace std;\n\nclass LRUCache {\npublic:\n    LRUCache(int capacity) {\n    }\n    int get(int key) {\n        return -1;\n    }\n    void put(int key, int value) {\n    }\n};\n",
+            "java": "import java.util.*;\n\npublic class LRUCache {\n    public LRUCache(int capacity) {\n    }\n    public int get(int key) {\n        return -1;\n    }\n    public void put(int key, int value) {\n    }\n}\n",
+            "javascript": "class LRUCache {\n  constructor(capacity) {}\n  get(key) { return -1; }\n  put(key, value) {}\n}\n",
+        },
+    },
+    "Graphs & Routing": {
+        "title": "Shortest Dispatch Route in Weighted City Grid",
+        "statement": "Given n intersections (0 to n-1), weighted directed road edges [u, v, travel_time], a pickup hub src, and drop-off dst, return the minimum travel time from src to dst or -1 if unreachable.",
+        "constraints": ["1 <= n <= 10^4", "0 <= edges.length <= 5 * 10^4", "1 <= travel_time <= 10^4"],
+        "examples": [
+            {"input": "n = 4, edges = [[0,1,4],[0,2,1],[2,1,2],[1,3,1]], src = 0, dst = 3", "output": "4", "explanation": "0 -> 2 -> 1 -> 3 takes 1 + 2 + 1 = 4."},
+            {"input": "n = 3, edges = [[0,1,5]], src = 0, dst = 2", "output": "-1", "explanation": "Node 2 is unreachable."}
+        ],
+        "public_tests": [{"input": {"n": 4, "edges": [[0, 1, 4], [0, 2, 1], [2, 1, 2], [1, 3, 1]], "src": 0, "dst": 3}, "expected": 4}],
+        "hidden_tests": [{"input": {"n": 3, "edges": [[0, 1, 5]], "src": 0, "dst": 2}, "expected": -1}],
+        "reference_solution": "import heapq\ndef shortest_dispatch(n, edges, src, dst):\n    adj = [[] for _ in range(n)]\n    for u, v, w in edges:\n        adj[u].append((v, w))\n    dist = [10**18] * n\n    dist[src] = 0\n    pq = [(0, src)]\n    while pq:\n        d, u = heapq.heappop(pq)\n        if d > dist[u]:\n            continue\n        if u == dst:\n            return d\n        for v, w in adj[u]:\n            if d + w < dist[v]:\n                dist[v] = d + w\n                heapq.heappush(pq, (dist[v], v))\n    return -1",
+        "expected_time": "O((V + E) log V)",
+        "expected_space": "O(V + E)",
+        "acceptable_range": "O((V + E) log V)",
+        "edge_cases": ["src == dst", "Disconnected target", "Parallel edges"],
+        "starter_codes": {
+            "python": "import heapq\n\ndef shortest_dispatch(n: int, edges: list[list[int]], src: int, dst: int) -> int:\n    # Implement Dijkstra shortest path\n    return -1\n",
+            "cpp": "#include <vector>\n#include <queue>\nusing namespace std;\n\nclass Solution {\npublic:\n    int shortestDispatch(int n, vector<vector<int>>& edges, int src, int dst) {\n        // Implement Dijkstra shortest path\n        return -1;\n    }\n};\n",
+            "java": "import java.util.*;\n\npublic class Solution {\n    public int shortestDispatch(int n, int[][] edges, int src, int dst) {\n        return -1;\n    }\n}\n",
+            "javascript": "function shortestDispatch(n, edges, src, dst) {\n  return -1;\n}\n",
+        },
+    },
+    "ML & Vector Search": {
+        "title": "Top-K Cosine Similarity Retrieval Index",
+        "statement": "Given a list of normalized document vectors `docs` (each of dimension d), a `query` vector of dimension d, and integer `k`, return the indices of the top-k most similar documents ordered by descending dot product (tie-break by smaller index).",
+        "constraints": ["1 <= docs.length <= 10^4", "1 <= d <= 256", "1 <= k <= min(50, docs.length)"],
+        "examples": [
+            {"input": "docs = [[1,0],[0,1],[0.8,0.6]], query = [1,0], k = 2", "output": "[0, 2]", "explanation": "Dot products are [1.0, 0.0, 0.8]. Top 2 indices are 0 and 2."}
+        ],
+        "public_tests": [{"input": {"docs": [[1, 0], [0, 1], [0.8, 0.6]], "query": [1, 0], "k": 2}, "expected": [0, 2]}],
+        "hidden_tests": [{"input": {"docs": [[0.6, 0.8], [0.6, 0.8]], "query": [0.6, 0.8], "k": 1}, "expected": [0]}],
+        "reference_solution": "import heapq\ndef top_k_similar(docs, query, k):\n    scores = []\n    for idx, vec in enumerate(docs):\n        dot = sum(a * b for a, b in zip(vec, query))\n        scores.append((-dot, idx))\n    scores.sort()\n    return [idx for _, idx in scores[:k]]",
+        "expected_time": "O(N * d + N log k)",
+        "expected_space": "O(k)",
+        "acceptable_range": "O(N * d + N log N)",
+        "edge_cases": ["Tie-breaking by smallest index", "k == 1", "Zero vectors"],
+        "starter_codes": {
+            "python": "def top_k_similar(docs: list[list[float]], query: list[float], k: int) -> list[int]:\n    # Compute similarity and return top-k document indices\n    return []\n",
+            "cpp": "#include <vector>\n#include <queue>\nusing namespace std;\n\nclass Solution {\npublic:\n    vector<int> topKSimilar(vector<vector<double>>& docs, vector<double>& query, int k) {\n        // Compute similarity and return top-k document indices\n        return {};\n    }\n};\n",
+            "java": "import java.util.*;\n\npublic class Solution {\n    public int[] topKSimilar(double[][] docs, double[] query, int k) {\n        return new int[0];\n    }\n}\n",
+            "javascript": "function topKSimilar(docs, query, k) {\n  return [];\n}\n",
+        },
+    },
+    "Sliding Window & Streams": {
+        "title": "Longest Unique Request Window in Telemetry Stream",
+        "statement": "Given a stream string `s` of event IDs, return the length of the longest contiguous window without duplicate event IDs.",
+        "constraints": ["0 <= s.length <= 5 * 10^4", "s consists of ASCII characters"],
+        "examples": [
+            {"input": "s = \"abcabcbb\"", "output": "3", "explanation": "Longest substring without repeats is \"abc\" with length 3."},
+            {"input": "s = \"bbbbb\"", "output": "1", "explanation": "Longest substring is \"b\"."}
+        ],
+        "public_tests": [{"input": {"s": "abcabcbb"}, "expected": 3}],
+        "hidden_tests": [{"input": {"s": ""}, "expected": 0}],
+        "reference_solution": "def longest_unique_window(s: str) -> int:\n    seen = {}\n    left = 0\n    best = 0\n    for right, ch in enumerate(s):\n        if ch in seen and seen[ch] >= left:\n            left = seen[ch] + 1\n        seen[ch] = right\n        best = max(best, right - left + 1)\n    return best",
+        "expected_time": "O(N)",
+        "expected_space": "O(min(N, charset))",
+        "acceptable_range": "O(N)",
+        "edge_cases": ["Empty string", "All identical chars", "Unicode/ASCII symbols"],
+        "starter_codes": {
+            "python": "def longest_unique_window(s: str) -> int:\n    # Use a sliding window with last-seen index map\n    return 0\n",
+            "cpp": "#include <string>\n#include <unordered_map>\nusing namespace std;\n\nclass Solution {\npublic:\n    int longestUniqueWindow(string s) {\n        // Use a sliding window with last-seen index map\n        return 0;\n    }\n};\n",
+            "java": "import java.util.*;\n\npublic class Solution {\n    public int longestUniqueWindow(String s) {\n        return 0;\n    }\n}\n",
+            "javascript": "function longestUniqueWindow(s) {\n  return 0;\n}\n",
+        },
     }
 }
 
@@ -360,6 +439,10 @@ async def generate_and_validate_coding_question(
         logger.error(f"Reference solution failed AST validation: {e}")
         validation_status = "DRAFT"
 
+    raw_starter_codes = tmpl.get("starter_codes")
+    starter_codes: Dict[str, str] = raw_starter_codes if isinstance(raw_starter_codes, dict) else {}
+    starter_code = starter_codes.get(language) or starter_codes.get("python", "")
+
     question_data = {
         "id": str(q_id),
         "blueprint_id": blueprint.get("id"),
@@ -369,6 +452,8 @@ async def generate_and_validate_coding_question(
         "examples": tmpl["examples"],
         "public_test_cases": tmpl["public_tests"],
         "hidden_test_cases": tmpl["hidden_tests"],
+        "starter_code": starter_code,
+        "starter_codes": starter_codes,
         "reference_solutions": {language: ref_code},
         "expected_time_complexity": tmpl["expected_time"],
         "expected_space_complexity": tmpl["expected_space"],

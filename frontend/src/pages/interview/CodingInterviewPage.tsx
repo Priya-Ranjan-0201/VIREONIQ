@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import api from "../../lib/axios";
 import { useCodeStore } from "../../store/codeStore";
 import { useInterviewStore } from "../../store/interviewStore";
-import { CODING_LANGUAGES, type LanguageConfig, PROBLEM_PRESETS, type ProblemPreset } from "./codingInterviewData";
+import { CODING_LANGUAGES, getStarterTemplate, type LanguageConfig, PROBLEM_PRESETS, type ProblemPreset } from "./codingInterviewData";
 
 export const CodingInterviewPage = () => {
   const { status, startInterview, submitAnswer, history, isLoading, lastEvaluation, reset } = useInterviewStore();
@@ -44,8 +44,8 @@ export const CodingInterviewPage = () => {
   const [selectedLanguage, setSelectedLanguage] = useState<LanguageConfig>(getPreferredLang());
   const chatEndRef = useRef<HTMLDivElement>(null);
 
-  const loadServerQuestion = async (excludeId?: string | null) => {
-    const langKey = getPreferredLang().key;
+  const loadServerQuestion = async (excludeId?: string | null, langOverride?: LanguageConfig) => {
+    const activeLang = langOverride || selectedLanguage;
     try {
       const res = await api.post('/practice/next', {
         category: 'coding',
@@ -61,13 +61,13 @@ export const CodingInterviewPage = () => {
           difficulty: mappedDifficulty,
           category: res.data.topic || 'Algorithms',
           description: res.data.prompt,
-          constraints: ['Time and space complexity optimal for interview constraints'],
+          constraints: ['Aim for optimal time & space complexity for interview constraints.'],
           examples: [],
           starterCodes: res.data.starter_codes || {},
         };
         setServerQuestionId(res.data.id);
         setSelectedProblem(mapped);
-        setSourceCode(mapped.starterCodes[langKey] || mapped.starterCodes.python || '');
+        setSourceCode(getStarterTemplate(mapped.title, activeLang, mapped.starterCodes));
         return;
       }
     } catch {
@@ -76,7 +76,7 @@ export const CodingInterviewPage = () => {
     const nextPreset = pickNonRepeatingPreset();
     setServerQuestionId(null);
     setSelectedProblem(nextPreset);
-    setSourceCode(nextPreset.starterCodes[langKey] || nextPreset.starterCodes.python || '');
+    setSourceCode(getStarterTemplate(nextPreset.title, activeLang, nextPreset.starterCodes));
   };
 
   useEffect(() => {
@@ -93,9 +93,8 @@ export const CodingInterviewPage = () => {
       });
     }
 
-    const initialCode = selectedProblem.starterCodes[initLang.key] || selectedProblem.starterCodes.python || "";
-    setSourceCode(initialCode);
-    void loadServerQuestion();
+    setSourceCode(getStarterTemplate(selectedProblem.title, initLang, selectedProblem.starterCodes));
+    void loadServerQuestion(null, initLang);
   }, []);
 
   useEffect(() => {
@@ -103,9 +102,9 @@ export const CodingInterviewPage = () => {
   }, [history, isLoading]);
 
   const handleSelectProblem = (prob: ProblemPreset) => {
+    setServerQuestionId(null);
     setSelectedProblem(prob);
-    const code = prob.starterCodes[selectedLanguage.key] || prob.starterCodes.python || "";
-    setSourceCode(code);
+    setSourceCode(getStarterTemplate(prob.title, selectedLanguage, prob.starterCodes));
     startInterview({
       target_role: "Senior Software Engineer",
       difficulty_level: 4.0,
@@ -121,8 +120,7 @@ export const CodingInterviewPage = () => {
     } catch (err) {
       console.warn('Unable to read preferred coding language:', err);
     }
-    const code = selectedProblem.starterCodes[lang.key] || selectedProblem.starterCodes.python || "";
-    setSourceCode(code);
+    setSourceCode(getStarterTemplate(selectedProblem.title, lang, selectedProblem.starterCodes));
   };
 
   const handleSendChat = () => {
@@ -170,6 +168,11 @@ export const CodingInterviewPage = () => {
             }}
             className="bg-slate-900 border border-white/10 text-xs text-slate-200 font-semibold px-3 py-2 rounded-xl focus:outline-none cursor-pointer hover:border-indigo-500/40"
           >
+            {serverQuestionId && !PROBLEM_PRESETS.some(p => p.id === selectedProblem.id) && (
+              <option value={selectedProblem.id} className="bg-slate-950">
+                Active: {selectedProblem.title}
+              </option>
+            )}
             {PROBLEM_PRESETS.map(p => (
               <option key={p.id} value={p.id} className="bg-slate-950">
                 Problem: {p.title}
@@ -203,7 +206,15 @@ export const CodingInterviewPage = () => {
             </Button>
           )}
 
-          <Button variant="outline" size="sm" onClick={reset} className="rounded-xl border-white/10 text-xs">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              reset();
+              setSourceCode(getStarterTemplate(selectedProblem.title, selectedLanguage, selectedProblem.starterCodes));
+            }}
+            className="rounded-xl border-white/10 text-xs"
+          >
             <RotateCcw className="w-3.5 h-3.5 mr-1" /> Reset
           </Button>
 
@@ -214,9 +225,39 @@ export const CodingInterviewPage = () => {
       </header>
 
       <div className="flex-1 grid grid-cols-12 gap-4 min-h-0">
-        {/* Left Pane: Chat & Interview Flow */}
+        {/* Left Pane: Problem Brief + Chat & Interview Flow */}
         <Card className="col-span-12 lg:col-span-4 bg-slate-950 border-white/10 flex flex-col overflow-hidden rounded-2xl shadow-2xl">
-          <div className="h-12 border-b border-white/5 flex items-center justify-between px-4 bg-slate-900/50">
+          <div className="p-4 border-b border-white/10 bg-slate-900/70 space-y-2 max-h-56 overflow-y-auto scrollbar-thin scrollbar-thumb-white/10">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                {selectedProblem.category}
+              </span>
+              <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${
+                selectedProblem.difficulty === 'EASY'
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                  : selectedProblem.difficulty === 'HARD'
+                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+              }`}>
+                {selectedProblem.difficulty}
+              </span>
+            </div>
+            <h3 className="text-sm font-bold text-white leading-snug">{selectedProblem.title}</h3>
+            <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-wrap">{selectedProblem.description}</p>
+            {selectedProblem.examples && selectedProblem.examples.length > 0 && (
+              <div className="bg-slate-950/80 border border-white/5 rounded-lg p-2 text-[11px] font-mono space-y-1">
+                <div className="text-slate-400">Example: <span className="text-emerald-300">{selectedProblem.examples[0].input}</span></div>
+                <div className="text-slate-400">Output: <span className="text-indigo-300">{selectedProblem.examples[0].output}</span></div>
+              </div>
+            )}
+            {selectedProblem.constraints && selectedProblem.constraints.length > 0 && (
+              <div className="text-[11px] text-slate-400">
+                <span className="font-semibold text-slate-300">Constraints:</span> {selectedProblem.constraints.join(' · ')}
+              </div>
+            )}
+          </div>
+
+          <div className="h-10 border-b border-white/5 flex items-center justify-between px-4 bg-slate-900/50 shrink-0">
              <div className="flex items-center">
                 <BrainCircuit className={`w-4 h-4 mr-2 ${isLoading ? 'text-indigo-400 animate-pulse' : 'text-slate-400'}`} />
                 <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider">AI Technical Bar Raiser</span>
