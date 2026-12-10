@@ -268,21 +268,95 @@ def match_job_description(
     affinity_credit_pct = (len(semantic_affinity_skills) / total_jd_count) * 60.0  # 60% partial credit for related stacks
     skill_alignment_pct = min(100.0, direct_match_pct + affinity_credit_pct)
 
-    # Lexical overlap
+    # Lexical overlap (meaningful domain terms)
+    stopwords = {
+        "with", "that", "this", "from", "have", "will", "your", "they", "their", "about",
+        "should", "through", "using", "strong", "years", "experience", "ability", "skills",
+        "knowledge", "build", "building", "solutions", "team", "work", "working", "role",
+        "candidate", "candidates", "looking", "seeking", "including", "required", "preferred",
+        "good", "must", "need", "into", "more", "than", "also", "such", "both", "well",
+    }
+    jd_domain_terms = [
+        t for t in sorted(jd_words)
+        if len(t) >= 4 and t not in stopwords and not t.isdigit()
+    ]
+    missing_jd_terms = [t for t in jd_domain_terms if t not in cv_words][:15]
+
     overlap = len(jd_words.intersection(cv_words))
     overlap_pct = min(100, int((overlap / max(len(jd_words), 1)) * 100))
 
     # Weight skill alignment 80%, keyword overlap 20%
     composite_match = round((skill_alignment_pct * 0.80) + (overlap_pct * 0.20), 1)
 
+    score_causes = [
+        {
+            "metric": "Skill Requirement Coverage",
+            "value": f"{round(skill_alignment_pct, 1)}%",
+            "cause": (
+                f"Matched {len(matched_skills)}/{len(jd_skills)} JD skills directly"
+                + (f" and {len(semantic_affinity_skills)} via semantic stack affinity" if semantic_affinity_skills else "")
+                + (f"; missing {len(missing_skills)} ({', '.join(missing_skills[:5])})." if missing_skills else ".")
+            ),
+            "how_to_improve": (
+                f"Add real project bullets or Technical Skills entries for {', '.join(missing_skills[:4])} (if you know them) to reach 70%+."
+                if missing_skills
+                else "All extracted JD technical skills are covered."
+            ),
+        },
+        {
+            "metric": "Lexical Keyword Overlap",
+            "value": f"{overlap_pct}%",
+            "cause": (
+                f"Your CV shares {overlap} of {len(jd_words)} unique JD tokens. "
+                + (f"Key JD terms absent from your CV: {', '.join(missing_jd_terms[:6])}." if missing_jd_terms else "Strong lexical alignment.")
+            ),
+            "how_to_improve": (
+                "Mirror the exact phrasing used in the Job Description inside your Summary and Experience bullets rather than generic descriptions."
+                if overlap_pct < 50
+                else "Good vocabulary alignment; keep bullet phrasing concise and metric-driven."
+            ),
+        },
+        {
+            "metric": "Composite JD Match Formula",
+            "value": f"{composite_match}%",
+            "cause": f"Weighted 80% Skill Coverage ({round(skill_alignment_pct, 1)}%) + 20% Lexical Overlap ({overlap_pct}%).",
+            "how_to_improve": (
+                "Focus first on Skill Coverage (80% weight), then mirror missing JD domain nouns/verbs in your bullets."
+            ),
+        },
+    ]
+
+    tailored_rewrites = []
+    if missing_skills:
+        top_missing = ", ".join(missing_skills[:4])
+        tailored_rewrites.append({
+            "title": "Tailored Bullet for Missing JD Stack",
+            "note": "Only include technologies you genuinely know and can defend in technical interviews.",
+            "snippet": f"- Engineered scalable services incorporating {top_missing}, reducing API latency by <X>% and improving test reliability across <N>+ requests.",
+        })
+    if semantic_affinity_skills:
+        aff = ", ".join(semantic_affinity_skills[:3])
+        tailored_rewrites.append({
+            "title": "Bridge Semantic Affinity Into Explicit JD Keywords",
+            "note": "You already have related experience—state these JD terms explicitly so strict keyword filters match them.",
+            "snippet": f"- Applied {aff} patterns to production backend workflows, ensuring modular architecture and clean CI/CD deployment.",
+        })
+    if missing_jd_terms:
+        terms_str = ", ".join(missing_jd_terms[:6])
+        tailored_rewrites.append({
+            "title": "Role-Aligned Summary Line Mirroring JD Terminology",
+            "note": "Boosts Lexical Keyword Overlap by reflecting the posting's exact domain vocabulary.",
+            "snippet": f"SUMMARY\nSoftware Engineer focused on {', '.join(matched_skills[:4]) or 'backend engineering'}; experienced in {terms_str} with measurable project outcomes.",
+        })
+
     suggestions = []
     if missing_skills:
-        suggestions.append(f"Primary Skill Gaps: Focus on demonstrating experience with {', '.join(missing_skills[:4])}.")
+        suggestions.append(f"Primary Skill Gaps ({len(missing_skills)}): Demonstrate verified work with {', '.join(missing_skills[:5])}.")
     if semantic_affinity_skills:
-        suggestions.append(f"Semantic Affinities Found: Your background with related stacks provides transferability to {', '.join(semantic_affinity_skills[:3])}. Explicitly highlight them in your project bullets.")
-    if overlap_pct < 40:
-        suggestions.append("Incorporate more industry-standard domain keywords from the target job posting.")
-    else:
+        suggestions.append(f"Semantic Affinities Found: Your stack transfers to {', '.join(semantic_affinity_skills[:4])}. Mention them explicitly in your bullets.")
+    if overlap_pct < 45 and missing_jd_terms:
+        suggestions.append(f"Low Lexical Overlap ({overlap_pct}%): Mirror high-signal JD terms such as {', '.join(missing_jd_terms[:6])} in your Summary and Project bullets.")
+    elif overlap_pct >= 45:
         suggestions.append("Strong technical vocabulary and semantic synergy with target role requirements.")
 
     return {
@@ -290,7 +364,10 @@ def match_job_description(
         "matching_skills": matched_skills,
         "semantic_affinity_skills": semantic_affinity_skills,
         "missing_skills": missing_skills,
+        "missing_jd_terms": missing_jd_terms,
         "keyword_overlap_percentage": overlap_pct,
         "skill_alignment_percentage": round(skill_alignment_pct, 1),
-        "suggestions": suggestions
+        "score_causes": score_causes,
+        "tailored_rewrites": tailored_rewrites,
+        "suggestions": suggestions,
     }

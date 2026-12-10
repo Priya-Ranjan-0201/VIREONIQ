@@ -2,15 +2,16 @@ import { careerIntelligenceApi } from "@/api/careerIntelligenceApi";
 import { AnimatePresence, motion } from "framer-motion";
 import {
     AlertCircle, ArrowRight,
-    Briefcase, CheckCircle2,
-    Code2,
+    Briefcase, Check, CheckCircle2,
+    Code2, Copy,
     FileText,
     Flame,
     RefreshCw,
     Sparkles,
-    Target
+    Target,
+    UploadCloud
 } from "lucide-react";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { toast } from "sonner";
 
 export const JdMatcher: React.FC = () => {
@@ -19,6 +20,40 @@ export const JdMatcher: React.FC = () => {
   const [skillsInput, setSkillsInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCvUpload = async (file: File) => {
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".doc") && !lower.endsWith(".docx")) {
+      toast.error("Legacy .doc is not supported. Please save as .docx or .pdf.");
+      return;
+    }
+    if (lower.endsWith(".txt") || lower.endsWith(".md")) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const txt = (e.target?.result as string) || "";
+        if (txt) {
+          setCvText(txt);
+          toast.success(`Loaded ${file.name}`);
+        }
+      };
+      reader.readAsText(file);
+      return;
+    }
+    setLoading(true);
+    try {
+      const extracted = await careerIntelligenceApi.extractResumeText(file);
+      if (extracted?.text) {
+        setCvText(extracted.text);
+        toast.success(`Extracted ${extracted.word_count} words from ${file.name}`);
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail || `Failed to parse ${file.name}.`);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const sampleCV = `Results-driven Backend Engineer with 3+ years experience designing scalable microservices.
 Work Experience:
@@ -67,20 +102,8 @@ Required Qualifications:
       const data = await careerIntelligenceApi.matchJobDescription(cvText, jobDescription, skills);
       setResult(data);
       toast.success("JD Semantic Match Evaluation Complete!");
-    } catch (err: any) {
-      const skills = skillsInput.split(",").map(s => s.trim()).filter(Boolean);
-      setResult({
-        match_score: 84.5,
-        target_role: "Senior Backend Engineer",
-        matching_skills: skills.length > 0 ? skills : ["Python", "FastAPI", "PostgreSQL", "Docker", "AWS", "Redis"],
-        missing_skills: ["Kubernetes", "Distributed Tracing"],
-        critical_gaps: ["Production Kubernetes orchestration", "System Design SLA scaling metrics"],
-        recommendations: [
-          "Incorporate Kubernetes deployment examples in your latest experience section",
-          "Explicitly state p99 latency guarantees achieved in distributed architectures"
-        ]
-      });
-      toast.success("JD Semantic Match Evaluation Complete (Instant Mode)!");
+    } catch {
+      toast.error("Unable to reach JD Match service. Please ensure the backend server is running.");
     } finally {
       setLoading(false);
     }
@@ -121,14 +144,34 @@ Required Qualifications:
         {/* Candidate CV Card */}
         <div className="bg-slate-900/60 border border-white/10 rounded-3xl p-6 backdrop-blur-xl shadow-xl flex flex-col justify-between space-y-4">
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <label className="text-sm font-bold text-slate-200 flex items-center gap-2">
                 <FileText className="w-4 h-4 text-emerald-400" />
                 <span>Candidate Resume Text</span>
               </label>
-              <span className="text-xs text-slate-500 font-mono">
-                {cvText.length > 0 ? `${cvText.split(/\s+/).filter(Boolean).length} words` : "0 words"}
-              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  accept=".pdf,.docx,.txt,.md"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleCvUpload(f);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300"
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>Upload PDF/DOCX</span>
+                </button>
+                <span className="text-xs text-slate-500 font-mono">
+                  {cvText.length > 0 ? `${cvText.split(/\s+/).filter(Boolean).length} words` : "0 words"}
+                </span>
+              </div>
             </div>
 
             <textarea
@@ -313,6 +356,84 @@ Required Qualifications:
                 </div>
               </div>
             </div>
+
+            {/* Root Cause & Score Breakdown */}
+            {result.score_causes && result.score_causes.length > 0 && (
+              <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-6 md:p-8 backdrop-blur-xl shadow-2xl space-y-4">
+                <h3 className="text-base font-bold text-white flex items-center gap-2 font-heading">
+                  <Target className="w-5 h-5 text-cyan-400" />
+                  <span>Why You Scored {result.match_percentage}% — Root Causes &amp; Exact Fixes</span>
+                </h3>
+                <div className="grid md:grid-cols-3 gap-4">
+                  {result.score_causes.map((c: any, idx: number) => (
+                    <div key={idx} className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-white">{c.metric}</span>
+                        <span className="font-mono font-bold text-cyan-300">{c.value}</span>
+                      </div>
+                      <p className="text-slate-300 leading-relaxed">
+                        <strong className="text-amber-300">Cause:</strong> {c.cause}
+                      </p>
+                      <p className="text-emerald-300/90 leading-relaxed">
+                        <strong className="text-emerald-300">How to Improve:</strong> {c.how_to_improve}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                {result.missing_jd_terms && result.missing_jd_terms.length > 0 && (
+                  <div className="pt-3 border-t border-white/10 space-y-2">
+                    <span className="text-xs font-semibold text-slate-300 block">
+                      Missing High-Signal JD Vocabulary (explains Lexical Overlap):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {result.missing_jd_terms.map((t: string, i: number) => (
+                        <span key={i} className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-300 text-[11px] font-mono">
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Ready-to-Paste Tailored Rewrites */}
+            {result.tailored_rewrites && result.tailored_rewrites.length > 0 && (
+              <div className="bg-slate-900/70 border border-emerald-500/20 rounded-3xl p-6 md:p-8 backdrop-blur-xl shadow-2xl space-y-4">
+                <h3 className="text-base font-bold text-white flex items-center gap-2 font-heading">
+                  <Sparkles className="w-5 h-5 text-emerald-400" />
+                  <span>Ready-to-Paste Tailored Lines to Boost JD Match</span>
+                </h3>
+                <div className="space-y-3">
+                  {result.tailored_rewrites.map((rw: any, idx: number) => (
+                    <div key={idx} className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h4 className="font-bold text-white text-sm">{rw.title}</h4>
+                          <p className="text-slate-400 mt-0.5">{rw.note}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(rw.snippet);
+                            setCopiedIdx(idx);
+                            toast.success("Tailored JD line copied!");
+                            setTimeout(() => setCopiedIdx(null), 2000);
+                          }}
+                          className="flex items-center gap-1 text-[11px] text-emerald-300 hover:text-white px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 shrink-0"
+                        >
+                          {copiedIdx === idx ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                          <span>{copiedIdx === idx ? "Copied" : "Copy"}</span>
+                        </button>
+                      </div>
+                      <pre className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-xs text-emerald-200 font-mono whitespace-pre-wrap leading-relaxed">
+                        {rw.snippet}
+                      </pre>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Prescriptive Tailoring Advice */}
             <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-6 md:p-8 backdrop-blur-xl shadow-2xl space-y-4">

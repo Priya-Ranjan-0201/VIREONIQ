@@ -88,8 +88,10 @@ In accordance with our [Launch Readiness Report](docs/LAUNCH_READINESS_REPORT.md
 ### 📄 Resume & ATS Studio
 | Feature | Description |
 |:--|:--|
-| **ATS Score Checker** | 6-dimension rubric scoring against 30 company profiles, 15 role taxonomies |
-| **JD Matcher** | Job description alignment analysis with keyword gap identification |
+| **ATS Score Checker** | Zero-floor 4-pillar company ATS audit (Parseability 20, Sections 25, JD Alignment 30, Quantified STAR 25) + isolated server-side PDF/DOCX text extraction (`POST /api/v1/resume/extract-text`) |
+| **Senior HR & Mechanics Audit** | 6-second recruiter scan brief plus automated checks for spelling typos, comma spacing, multi-column `\|` tables, mixed date formats, first-person pronouns, and passive phrasing |
+| **Personalized ATS Rewrites** | Copy-ready Summary paragraphs, split bullets for dense text, and verified GitHub/Certificate credential lines + 1-page ATS resume template |
+| **JD Matcher** | Skill Coverage (80%) + Lexical Overlap (20%) alignment with root-cause diagnostics (`score_causes`), missing JD terms, PDF/DOCX upload, and tailored rewrite snippets |
 | **Resume Builder** | Drag-and-drop builder with 6 print-ready React templates |
 | **Bullet Rewriter** | Action-verb / XYZ heuristic optimization for resume bullets |
 | **Portfolio Intelligence** | Developer portfolio analysis and scoring |
@@ -97,7 +99,8 @@ In accordance with our [Launch Readiness Report](docs/LAUNCH_READINESS_REPORT.md
 ### 🎤 Interview Preparation
 | Feature | Description |
 |:--|:--|
-| **MNC Interview Studio** | Company-specific interview simulation (30 MNC profiles) |
+| **MNC Interview Studio** | Company/role/level/round-calibrated problem blueprints (`Arrays & Hashing`, `Graphs & Routing`, `ML & Vector Search`, `Sliding Window & Streams`, `System Oriented`) with clean starter templates and New Question rotation |
+| **Coding Practice Sandbox** | Server-driven G1 non-repeating problem selection (`/api/v1/practice/next`) with problem statement, constraints, examples, and matching multi-language starter skeletons across 17 languages |
 | **Voice Interview** | Real-time voice-based interview with AI evaluator |
 | **Coding Interview** | Monaco editor + Judge0 sandbox with AST complexity analysis |
 | **P2P Mock Interview** | Peer-to-peer WebSocket practice sessions |

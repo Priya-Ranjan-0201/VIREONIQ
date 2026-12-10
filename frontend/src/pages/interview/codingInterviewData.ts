@@ -1177,3 +1177,54 @@ echo "LRU Cache Module Loaded."
     }
   }
 ];
+
+export function getStarterTemplate(
+  problemTitle: string,
+  lang: LanguageConfig,
+  starterCodes?: Record<string, string>
+): string {
+  const exact = starterCodes?.[lang.key];
+  if (exact && exact.trim().length > 0) {
+    return exact;
+  }
+
+  const safeComment = problemTitle.replace(/[\r\n]+/g, ' ').trim();
+  switch (lang.key) {
+    case 'cpp':
+      return `#include <iostream>\n#include <vector>\n#include <string>\n#include <unordered_map>\nusing namespace std;\n\n// Problem: ${safeComment}\nclass Solution {\npublic:\n    void solve() {\n        // Write your C++20 solution here\n    }\n};\n\nint main() {\n    Solution sol;\n    sol.solve();\n    return 0;\n}\n`;
+    case 'c':
+      return `#include <stdio.h>\n#include <stdlib.h>\n\n// Problem: ${safeComment}\nvoid solve(void) {\n    // Write your C11 solution here\n}\n\nint main(void) {\n    solve();\n    return 0;\n}\n`;
+    case 'java':
+      return `import java.util.*;\n\n// Problem: ${safeComment}\npublic class Solution {\n    public static void solve() {\n        // Write your Java 21 solution here\n    }\n\n    public static void main(String[] args) {\n        solve();\n    }\n}\n`;
+    case 'python':
+      return `# Problem: ${safeComment}\ndef solve():\n    # Write your Python 3.12 solution here\n    pass\n\nif __name__ == "__main__":\n    solve()\n`;
+    case 'javascript':
+      return `// Problem: ${safeComment}\nfunction solve() {\n  // Write your JavaScript solution here\n}\n\nsolve();\n`;
+    case 'typescript':
+      return `// Problem: ${safeComment}\nfunction solve(): void {\n  // Write your TypeScript solution here\n}\n\nsolve();\n`;
+    case 'go':
+      return `package main\n\nimport "fmt"\n\n// Problem: ${safeComment}\nfunc solve() {\n\t// Write your Go 1.22 solution here\n}\n\nfunc main() {\n\tsolve()\n\tfmt.Println("ready")\n}\n`;
+    case 'rust':
+      return `// Problem: ${safeComment}\nfn solve() {\n    // Write your Rust 1.77 solution here\n}\n\nfn main() {\n    solve();\n}\n`;
+    case 'csharp':
+      return `using System;\nusing System.Collections.Generic;\n\n// Problem: ${safeComment}\npublic class Solution {\n    public static void Main(string[] args) {\n        // Write your C# (.NET 8) solution here\n    }\n}\n`;
+    case 'kotlin':
+      return `// Problem: ${safeComment}\nfun solve() {\n    // Write your Kotlin solution here\n}\n\nfun main() {\n    solve()\n}\n`;
+    case 'swift':
+      return `import Foundation\n\n// Problem: ${safeComment}\nfunc solve() {\n    // Write your Swift solution here\n}\n\nsolve()\n`;
+    case 'ruby':
+      return `# Problem: ${safeComment}\ndef solve\n  # Write your Ruby solution here\nend\n\nsolve\n`;
+    case 'php':
+      return `<?php\n// Problem: ${safeComment}\nfunction solve() {\n    // Write your PHP 8.3 solution here\n}\n\nsolve();\n`;
+    case 'scala':
+      return `// Problem: ${safeComment}\nobject Solution {\n  def main(args: Array[String]): Unit = {\n    // Write your Scala 3 solution here\n  }\n}\n`;
+    case 'dart':
+      return `// Problem: ${safeComment}\nvoid solve() {\n  // Write your Dart solution here\n}\n\nvoid main() {\n  solve();\n}\n`;
+    case 'sql':
+      return `-- Problem: ${safeComment}\nSELECT 1;\n`;
+    case 'bash':
+      return `#!/usr/bin/env bash\n# Problem: ${safeComment}\necho "Ready"\n`;
+    default:
+      return `// Problem: ${safeComment}\n`;
+  }
+}
