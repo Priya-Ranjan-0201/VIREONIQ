@@ -1167,15 +1167,13 @@ export const careerIntelligenceApi = {
     cvText: string,
     skills: string[] = [],
     jobDescription: string = "",
-    githubUrl: string = "",
-    certificateLinks: string = ""
+    githubUrl: string = ""
   ) => {
     const res = await client.post("/resume/ats-score", {
       cv_text: cvText,
       skills,
       job_description: jobDescription,
       github_url: githubUrl,
-      certificate_links: certificateLinks,
     });
     return res.data;
   },

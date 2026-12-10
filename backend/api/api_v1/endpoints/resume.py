@@ -123,18 +123,33 @@ async def compute_ats_score_endpoint(
     Computes an ATS resume score and section-by-section breakdown.
     """
     from services.resume_scorer import compute_ats_compatibility_score
+    from services.github_cv_verifier import verify_cv_with_github
+
     cv_text = payload.get("cv_text", "")
     skills = payload.get("skills", [])
     job_description = payload.get("job_description", "")
     github_url = payload.get("github_url", "")
-    certificate_links = payload.get("certificate_links", "")
-    return compute_ats_compatibility_score(
+
+    result = compute_ats_compatibility_score(
         cv_text=cv_text,
         candidate_skills=skills,
         job_description=job_description,
         github_url=github_url,
-        certificate_links=certificate_links,
     )
+    gh_verification = await verify_cv_with_github(
+        cv_text=cv_text,
+        detected_skills=result.get("detected_skills", []),
+        github_url=github_url,
+    )
+    result["github_verification"] = gh_verification
+    if gh_verification.get("status") == "verified" and gh_verification.get("suggested_project_block"):
+        result.setdefault("ats_rewrites", []).append({
+            "section": f"GitHub-Verified Projects Block (@{gh_verification['username']})",
+            "reason": f"Cross-checked {gh_verification['public_repos']} public repos on GitHub; {len(gh_verification.get('verified_skills', []))} CV skills verified in code.",
+            "original": "Unverified or plain project text without live GitHub links",
+            "rewritten": gh_verification["suggested_project_block"],
+        })
+    return result
 
 
 @router.post("/jd-match")

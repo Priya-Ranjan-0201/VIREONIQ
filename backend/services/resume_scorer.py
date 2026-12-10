@@ -325,7 +325,6 @@ def compute_ats_compatibility_score(
     candidate_skills: Optional[List[str]] = None,
     job_description: Optional[str] = None,
     github_url: Optional[str] = None,
-    certificate_links: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Company-grade ATS Compatibility & Parser Simulation (Greenhouse / Lever / Workday style).
@@ -650,8 +649,6 @@ def compute_ats_compatibility_score(
         gh_match = re.search(r"https?://github\.com/[^\s|,;)]+|github\.com/[^\s|,;)]+", cv_text, re.I)
         gh_clean = gh_match.group(0) if gh_match else ""
 
-    cert_list = [c.strip() for c in re.split(r"[\n,]+", certificate_links or "") if c.strip()]
-
     # 1. Personalized ATS Summary Paragraph
     summary_role = "Software Engineer"
     if any(k in text_lower for k in ["machine learning", "pytorch", "scikit-learn", "nlp", "generative ai"]):
@@ -681,9 +678,9 @@ def compute_ats_compatibility_score(
             title_part = parts[0] if parts else "Certification / Role"
             org_part = parts[1] if len(parts) > 1 else "Issuing Organization"
             extra_part = f" ({parts[2]})" if len(parts) > 2 else ""
-            cert_ref = f" — Verify: {cert_list[0]}" if cert_list else (f" — Code/Proof: {gh_clean}" if gh_clean else " — Verify: <Paste Certificate or GitHub URL>")
+            cert_ref = f" — Portfolio: {gh_clean}" if gh_clean else ""
             ats_rewrites.append({
-                "section": "Single-Column Certification / Header Fix",
+                "section": "Single-Column Entry / Header Fix",
                 "reason": "3+ '|' columns get scrambled by Workday/Taleo parsers. Converted into a clean 1-line ATS format.",
                 "original": ln,
                 "rewritten": f"- {title_part} — {org_part}{extra_part}{cert_ref}",
@@ -704,16 +701,13 @@ def compute_ats_compatibility_score(
             "rewritten": bullets,
         })
 
-    # 3. GitHub & Certificate Verification Block (when provided or missing)
-    if cert_list or gh_clean:
-        cert_lines = [f"- Verified Credential ({idx + 1}): {url}" for idx, url in enumerate(cert_list)]
-        if gh_clean:
-            cert_lines.append(f"- Verified Engineering Portfolio & Repositories: {gh_clean}")
+    # 3. GitHub Profile Proof Block (when provided or detected in CV)
+    if gh_clean:
         ats_rewrites.append({
-            "section": "Verified Links & Credentials Block",
-            "reason": "Plain-text URLs let recruiters and ATS parsers verify your projects and certificates in 1 click.",
-            "original": "Provided GitHub / Certificate verification links",
-            "rewritten": "VERIFIED LINKS & CREDENTIALS\n" + "\n".join(cert_lines),
+            "section": "Verified GitHub Profile Header",
+            "reason": "Plain-text GitHub URL lets recruiters and ATS parsers inspect your live code repositories in 1 click.",
+            "original": "GitHub profile link",
+            "rewritten": f"GitHub Portfolio: {gh_clean}",
         })
 
     if total_score >= 85 and not mechanics_issues:

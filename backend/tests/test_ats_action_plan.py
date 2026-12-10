@@ -112,20 +112,32 @@ def test_senior_hr_mechanics_audit_flags_spelling_commas_and_tone() -> None:
     assert "Date Alignment" in cats
 
 
-def test_ats_rewrites_include_github_and_certificate_links() -> None:
-    cv = (
-        "Priya Ranjan | priya@example.com | +91-9876543210\n"
-        "Experience: Engineered FastAPI and PostgreSQL services (May 2024 - Aug 2024).\n"
-        "DevOps Fundamentals | Lovely Professional University | Certificate | G\n"
-        "Education: B.Tech CS (2021 - 2025)\n"
+def test_github_cv_verifier_cross_checks_skills_and_repos() -> None:
+    from services.github_cv_verifier import analyze_github_against_cv, extract_github_username
+
+    assert extract_github_username("https://github.com/Priya-Ranjan-0201", "") == "Priya-Ranjan-0201"
+    assert extract_github_username("", "Portfolio: github.com/Priya-Ranjan-0201/VIREONIQ") == "Priya-Ranjan-0201"
+    assert extract_github_username("https://evil.com/user", "") is None
+
+    res = analyze_github_against_cv(
+        username="Priya-Ranjan-0201",
+        user_data={"html_url": "https://github.com/Priya-Ranjan-0201", "public_repos": 12, "followers": 5},
+        repos_data=[
+            {
+                "name": "VIREONIQ",
+                "html_url": "https://github.com/Priya-Ranjan-0201/VIREONIQ",
+                "language": "Python",
+                "topics": ["fastapi", "react"],
+                "description": "AI career platform with PostgreSQL",
+                "stargazers_count": 3,
+                "fork": False,
+            }
+        ],
+        cv_text="Built VIREONIQ with Python, FastAPI, PostgreSQL, and Kubernetes.",
+        detected_skills=["Python", "FastAPI", "PostgreSQL", "Kubernetes"],
     )
-    res = compute_ats_compatibility_score(
-        cv_text=cv,
-        github_url="https://github.com/Priya-Ranjan-0201/VIREONIQ",
-        certificate_links="https://coursera.org/verify/ABC123",
-    )
-    rewrites = res["ats_rewrites"]
-    assert len(rewrites) >= 3
-    joined = "\n".join(r["rewritten"] for r in rewrites)
-    assert "https://github.com/Priya-Ranjan-0201/VIREONIQ" in joined
-    assert "https://coursera.org/verify/ABC123" in joined
+    assert res["status"] == "verified"
+    assert "Python" in res["verified_skills"]
+    assert "FastAPI" in res["verified_skills"]
+    assert "Kubernetes" in res["unverified_skills"]
+    assert "https://github.com/Priya-Ranjan-0201/VIREONIQ" in res["suggested_project_block"]

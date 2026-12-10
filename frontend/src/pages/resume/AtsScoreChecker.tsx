@@ -25,7 +25,6 @@ export const AtsScoreChecker: React.FC = () => {
   const [skillsInput, setSkillsInput] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [githubUrl, setGithubUrl] = useState("");
-  const [certificateLinks, setCertificateLinks] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
@@ -147,7 +146,7 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
     setLoading(true);
     try {
       const skills = skillsInput.split(",").map(s => s.trim()).filter(Boolean);
-      const data = await careerIntelligenceApi.computeAtsScore(cvText, skills, jobDescription, githubUrl, certificateLinks);
+      const data = await careerIntelligenceApi.computeAtsScore(cvText, skills, jobDescription, githubUrl);
       setResult(data);
       toast.success("ATS Compatibility Audit Complete!");
     } catch {
@@ -298,31 +297,17 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
               />
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">
-                  <span>GitHub Profile / Project Repo URL (Optional)</span>
-                </label>
-                <input
-                  type="url"
-                  value={githubUrl}
-                  onChange={(e) => setGithubUrl(e.target.value)}
-                  placeholder="https://github.com/username/project-repo"
-                  className="w-full bg-white/80 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 focus:border-[#add8e6] rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none transition-all"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">
-                  <span>Certificate Verification Link(s) (Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={certificateLinks}
-                  onChange={(e) => setCertificateLinks(e.target.value)}
-                  placeholder="https://coursera.org/verify/... , https://github.com/..."
-                  className="w-full bg-white/80 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 focus:border-[#add8e6] rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none transition-all"
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 mb-1.5">
+                <span>GitHub Profile URL (Optional — auto-detected from your CV to verify skills &amp; projects)</span>
+              </label>
+              <input
+                type="url"
+                value={githubUrl}
+                onChange={(e) => setGithubUrl(e.target.value)}
+                placeholder="https://github.com/username"
+                className="w-full bg-white/80 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 focus:border-[#add8e6] rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none transition-all"
+              />
             </div>
 
             <div className="pt-2 flex justify-end">
@@ -683,6 +668,110 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
                     </div>
                   )}
                 </div>
+              </div>
+            )}
+
+            {/* Live GitHub Profile & CV Claim Verification */}
+            {result.github_verification && (
+              <div className="glass-panel rounded-3xl p-6 md:p-8 backdrop-blur-xl shadow-2xl space-y-4 border border-cyan-500/20">
+                <div className="flex items-start justify-between flex-wrap gap-3">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 font-heading">
+                      <Code2 className="w-5 h-5 text-cyan-400" />
+                      <span>GitHub Profile &amp; CV Claim Verification</span>
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Cross-checks skills and projects claimed in your CV against your live public GitHub repositories.
+                    </p>
+                  </div>
+                  {result.github_verification.status === "verified" && (
+                    <a
+                      href={result.github_verification.profile_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs font-semibold px-3 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/20"
+                    >
+                      @{result.github_verification.username} · {result.github_verification.public_repos} public repos
+                    </a>
+                  )}
+                </div>
+
+                {result.github_verification.status === "verified" ? (
+                  <div className="space-y-4 text-xs">
+                    <div className="grid md:grid-cols-2 gap-4">
+                      <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2">
+                        <span className="font-bold text-emerald-300 block">
+                          Verified in Public GitHub Code ({(result.github_verification.verified_skills || []).length})
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(result.github_verification.verified_skills || []).length > 0 ? (
+                            result.github_verification.verified_skills.map((s: string) => (
+                              <span key={s} className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-medium">
+                                ✓ {s}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-slate-400">No direct skill matches in public repo metadata.</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2">
+                        <span className="font-bold text-amber-300 block">
+                          Not Seen in Public Repos ({(result.github_verification.unverified_skills || []).length})
+                        </span>
+                        <p className="text-[11px] text-slate-400">
+                          May be in private repos, internships, or coursework—be ready to explain them in interviews.
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(result.github_verification.unverified_skills || []).map((s: string) => (
+                            <span key={s} className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 font-medium">
+                              {s}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {(result.github_verification.extra_github_skills || []).length > 0 && (
+                      <div className="p-3.5 rounded-2xl bg-cyan-500/5 border border-cyan-500/20 flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-cyan-300">Languages on GitHub missing from CV:</span>
+                        {result.github_verification.extra_github_skills.map((lang: string) => (
+                          <span key={lang} className="px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-200 font-mono text-[11px]">
+                            + {lang}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {(result.github_verification.top_repos || []).length > 0 && (
+                      <div className="space-y-2">
+                        <span className="font-bold text-slate-300 block">Top Public Repositories Inspected</span>
+                        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                          {result.github_verification.top_repos.map((repo: any) => (
+                            <a
+                              key={repo.name}
+                              href={repo.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-cyan-500/40 transition-all space-y-1 block"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-white truncate">{repo.name}</span>
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
+                                  {repo.language} · ★ {repo.stars}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-400 line-clamp-2">{repo.description}</p>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400">{result.github_verification.message}</p>
+                )}
               </div>
             )}
 
