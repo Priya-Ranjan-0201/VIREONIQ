@@ -2948,6 +2948,66 @@ class QuestionQualityMetric(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class PracticeQuestion(Base):
+    """
+    Curated, license-tracked question bank item for G1 non-repeating practice engine.
+    Solutions and hidden test cases must never be leaked before submission.
+    """
+    __tablename__ = 'practice_questions'
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    category = Column(String(40), nullable=False, index=True)  # coding | aptitude | hr | cs_core | branch
+    topic = Column(String(80), nullable=False, index=True)
+    difficulty = Column(String(20), nullable=False, index=True)  # easy | medium | hard
+    title = Column(String(200), nullable=False)
+    prompt = Column(Text, nullable=False)
+    starter_codes = Column(JSONB, default=dict)
+    solution_reference = Column(Text, nullable=True)
+    hidden_test_cases = Column(JSONB, default=list)
+    is_parametrized = Column(Boolean, default=False)
+    source_name = Column(String(120), nullable=False)
+    license_type = Column(String(80), nullable=False)
+    review_status = Column(String(30), default='approved', nullable=False)  # approved | retired
+    report_count = Column(Integer, default=0, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class PracticeQuestionVariant(Base):
+    """Server-generated parametrized variant for an attempt."""
+    __tablename__ = 'practice_question_variants'
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    question_id = Column(UUID(as_uuid=True), ForeignKey('practice_questions.id', ondelete='CASCADE'), nullable=False, index=True)
+    param_seed = Column(Integer, nullable=False)
+    rendered_prompt = Column(Text, nullable=False)
+    hidden_expected_output = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class UserQuestionHistory(Base):
+    """Per-user seen/solved/skipped tracking to prevent repeats across refreshes and sessions."""
+    __tablename__ = 'user_question_history'
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    question_id = Column(UUID(as_uuid=True), ForeignKey('practice_questions.id', ondelete='CASCADE'), nullable=False, index=True)
+    status = Column(String(20), nullable=False, index=True)  # served | attempted | solved | skipped
+    attempts = Column(Integer, default=1, nullable=False)
+    question_hash = Column(String(64), nullable=True, index=True)
+    quality_rating = Column(Integer, nullable=True)
+    served_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class PracticeQuestionReport(Base):
+    """User-submitted broken/ambiguous question reports triggering automatic retirement."""
+    __tablename__ = 'practice_question_reports'
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    question_id = Column(UUID(as_uuid=True), ForeignKey('practice_questions.id', ondelete='CASCADE'), nullable=False, index=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    reason = Column(String(100), nullable=False)
+    details = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+
 
 
 
