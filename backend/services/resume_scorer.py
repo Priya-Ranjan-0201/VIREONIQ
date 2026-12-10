@@ -203,21 +203,104 @@ def compute_ats_compatibility_score(
     total_score = max(35, min(99, total_score))
 
     recs = []
+    action_plan = []
+
     if not has_experience:
         recs.append("Detail your Work Experience or Internships with quantified achievements using the STAR methodology.")
+        action_plan.append({
+            "priority": "High",
+            "title": "Add Work Experience or Internships Section",
+            "potential_gain": "+10 pts",
+            "why_it_matters": "ATS parsers look for a dedicated Experience or Internships heading to verify real-world application of your skills.",
+            "exact_fix": "Add an 'Experience' or 'Internships' section with role title, organization, dates, and 2–4 STAR bullets.",
+            "example_before": "Worked on backend APIs during summer internship.",
+            "example_after": "Engineered 6 FastAPI REST endpoints with Redis caching, reducing p95 response latency by 42% for 5,000+ daily requests.",
+            "template_snippet": "EXPERIENCE\nSoftware Engineering Intern — <Company> (<Month Year> – <Month Year>)\n- Engineered <feature/service> using <tech stack>, improving <metric> by <X>%.",
+        })
     if not has_projects:
         recs.append("Add a Key Projects section with links to verified GitHub repositories or live production demos.")
+        action_plan.append({
+            "priority": "High",
+            "title": "Add Technical Projects with Links & Impact",
+            "potential_gain": "+9 pts",
+            "why_it_matters": "For students and early-career engineers, a Projects section is the strongest proof of hands-on engineering.",
+            "exact_fix": "Include a 'Projects' heading with 2–3 projects, tech stack, GitHub/live URL, and 1 measurable outcome each.",
+            "example_before": "Built an e-commerce website in React.",
+            "example_after": "Architected a full-stack e-commerce platform (React, FastAPI, PostgreSQL) supporting 1,200+ SKUs with sub-150ms search latency.",
+            "template_snippet": "PROJECTS\n<Project Name> | <Tech Stack> | <GitHub URL>\n- Built <what it does> serving <scale/users>, achieving <measurable result>.",
+        })
     if len(detected_skills) < 6:
         recs.append("Include more industry-standard technical competencies to satisfy ATS keyword filters.")
+        action_plan.append({
+            "priority": "High",
+            "title": "Expand Technical Skills Section (Aim for 8–12 Core Skills)",
+            "potential_gain": "+8 to +15 pts",
+            "why_it_matters": f"Only {skill_count} canonical skill(s) detected. ATS keyword filters typically require 6+ matching languages, frameworks, and tools.",
+            "exact_fix": "Add a clear 'Technical Skills' section grouped by Languages, Frameworks, Databases, and DevOps/Tools.",
+            "example_before": "Skills: Python, SQL",
+            "example_after": "Technical Skills: Python, TypeScript, FastAPI, React, PostgreSQL, Redis, Docker, Git, Linux, REST APIs",
+            "template_snippet": "TECHNICAL SKILLS\nLanguages: Python, TypeScript, C++\nFrameworks: React, FastAPI, Node.js\nDatabases & Cloud: PostgreSQL, Redis, Docker, AWS, Git",
+        })
     if quantified_count < 2:
         recs.append("Quantify your achievements: incorporate measurable metrics (e.g., 'reduced latency by 45%', 'scaled to 10M+ events', 'F1-score 0.94').")
+        action_plan.append({
+            "priority": "High",
+            "title": "Add Measurable Numbers & Outcomes",
+            "potential_gain": "+6 to +9 pts",
+            "why_it_matters": f"Only {quantified_count} metric(s) found. Numbers (%, ms, users, x speedup, test coverage) prove real impact over vague claims.",
+            "exact_fix": "Attach at least 1 number to every project/experience bullet (latency, users, accuracy, dataset size, or time saved).",
+            "example_before": "Optimized database queries to make the app faster.",
+            "example_after": "Optimized PostgreSQL indexing and connection pooling, cutting query latency from 420ms to 85ms (80% faster).",
+            "template_snippet": "- Reduced <bottleneck> by <X>% (<before> -> <after>) across <N> requests/users.",
+        })
     if action_verb_count < 3:
         recs.append("Elevate action verbs: replace passive phrasing with strong leadership verbs like 'Architected', 'Spearheaded', 'Engineered'.")
-    if word_count < 200:
-        recs.append("Your resume is sparse (under 200 words). Elaborate on technical responsibilities and measurable outcomes.")
+        action_plan.append({
+            "priority": "Medium",
+            "title": "Start Bullets with Strong Engineering Action Verbs",
+            "potential_gain": "+4 to +6 pts",
+            "why_it_matters": f"Only {action_verb_count} strong verb(s) detected. Avoid 'Responsible for' or 'Helped with'; lead with ownership verbs.",
+            "exact_fix": "Begin each bullet with verbs like Engineered, Architected, Automated, Optimized, Implemented, Deployed, or Reduced.",
+            "example_before": "Responsible for testing and deploying the app.",
+            "example_after": "Automated CI/CD testing and containerized deployment with Docker, cutting release regressions to zero.",
+            "template_snippet": "Strong verbs: Architected | Engineered | Automated | Optimized | Implemented | Deployed | Reduced | Scaled",
+        })
+    if word_count < 220:
+        recs.append("Your resume is too short (under 220 words). Elaborate on technical responsibilities and measurable outcomes.")
+        action_plan.append({
+            "priority": "Medium",
+            "title": "Increase Content Depth to 220–650 Words",
+            "potential_gain": "+3 to +7 pts",
+            "why_it_matters": f"Current length is {word_count} words. Very short resumes lack context for both ATS keyword matching and human reviewers.",
+            "exact_fix": "Aim for 300–650 words on a single page: 2–3 bullets per project/role plus grouped technical skills and education.",
+            "example_before": f"Current length: {word_count} words",
+            "example_after": "Target length: 300–650 words (1-page dense technical resume)",
+            "template_snippet": "SUMMARY\n<Degree/Role> focused on <domain> with hands-on experience in <top 3 technologies>.",
+        })
+    elif word_count > 950:
+        recs.append("Your resume exceeds 950 words. Trim older or non-relevant details to keep it crisp and scannable.")
+        action_plan.append({
+            "priority": "Medium",
+            "title": "Tighten Resume Length Below 950 Words",
+            "potential_gain": "+3 to +7 pts",
+            "why_it_matters": f"Current length is {word_count} words. Overly long resumes dilute high-signal keywords.",
+            "exact_fix": "Keep 1–2 pages max; remove generic soft skills and keep 2–4 high-impact bullets per entry.",
+            "example_before": f"Current length: {word_count} words",
+            "example_after": "Target length: 400–850 words",
+            "template_snippet": "",
+        })
 
     if not recs:
         recs.append("Your resume structure, STAR metric density, and keyword alignment satisfy top-tier MNC ATS filters!")
+
+    section_checks = [
+        {"name": "Experience / Internships", "present": has_experience, "points": 10 if has_experience else 0, "max_points": 10},
+        {"name": "Key Projects", "present": has_projects, "points": 9 if has_projects else 0, "max_points": 9},
+        {"name": "Technical Skills", "present": has_skills, "points": 8 if has_skills else 0, "max_points": 8},
+        {"name": "Education", "present": has_education, "points": 8 if has_education else 0, "max_points": 8},
+        {"name": "Summary", "present": has_summary, "points": 5 if has_summary else 0, "max_points": 5},
+        {"name": "Certifications / Achievements", "present": has_certs_or_extra, "points": 5 if has_certs_or_extra else 0, "max_points": 5},
+    ]
 
     return {
         "score": total_score,
@@ -230,5 +313,14 @@ def compute_ats_compatibility_score(
         "metrics_found": quantified_count,
         "action_verbs_found": action_verb_count,
         "word_count": word_count,
-        "recommendations": recs
+        "detected_skills": detected_skills,
+        "action_verbs_matched": action_matches,
+        "section_checks": section_checks,
+        "recommendations": recs,
+        "action_plan": action_plan,
+        "score_basis": (
+            "Heuristic estimate out of 100: Section Completeness (up to 35 pts), "
+            "Skill Keyword Density (up to 25 pts), Quantified Impact & Action Verbs (up to 25 pts), "
+            "and Word-Count Readability (up to 15 pts). Not a hiring prediction."
+        ),
     }

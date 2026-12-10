@@ -293,10 +293,10 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                     Section Completeness
                   </span>
-                  <span className="text-emerald-400">65% Weight</span>
+                  <span className="text-emerald-400">35 pts</span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Verifies presence of Summary, STAR Work Experience, Education, and Verified Projects headers.
+                  Checks Experience (10), Projects (9), Skills (8), Education (8), Summary (5), and Certifications (5), capped at 35 pts.
                 </p>
               </div>
 
@@ -306,10 +306,23 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
                     <CheckCircle2 className="w-3.5 h-3.5 text-indigo-400" />
                     Skill Keyword Density
                   </span>
-                  <span className="text-indigo-400">20% Weight</span>
+                  <span className="text-indigo-400">25 pts</span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Checks technical vocabulary against 1,000+ canonical industry skills and frameworks.
+                  Checks technical skills from your resume and target skill list (6–10+ canonical skills recommended).
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 space-y-1">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
+                    Quantified Impact & STAR
+                  </span>
+                  <span className="text-amber-400">25 pts</span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Counts measurable metrics (%, ms, users, scale) and strong engineering action verbs.
                 </p>
               </div>
 
@@ -319,10 +332,10 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
                     <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />
                     Formatting & Readability
                   </span>
-                  <span className="text-cyan-400">15% Weight</span>
+                  <span className="text-cyan-400">15 pts</span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Ideal density: 300 to 850 words. Avoid tables or graphics that cause OCR parser dropouts.
+                  Ideal length: 220 to 950 words. Keep plain headings and avoid tables/graphics that break parsers.
                 </p>
               </div>
             </div>
@@ -400,42 +413,175 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
               })}
             </div>
 
-            {/* Prescriptive Recommendations */}
+            {/* Section Checklist & Live Diagnostics */}
+            <div className="grid md:grid-cols-2 gap-4">
+              <div className="glass-panel rounded-3xl p-6 space-y-3">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Section Detection Breakdown</h3>
+                <div className="flex flex-wrap gap-2">
+                  {(result.section_checks || []).map((sec: any) => (
+                    <span
+                      key={sec.name}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+                        sec.present
+                          ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                          : "bg-red-500/10 border-red-500/30 text-red-300"
+                      }`}
+                    >
+                      <span>{sec.present ? "✓" : "✗"}</span>
+                      <span>{sec.name}</span>
+                      <span className="opacity-80">
+                        {sec.present ? `(+${sec.points} pts)` : `(missing +${sec.max_points} pts)`}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="glass-panel rounded-3xl p-6 space-y-3">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Parsed Resume Signals</h3>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/10">
+                    <span className="text-slate-400 block">Word Count</span>
+                    <strong className="text-white">{result.word_count ?? 0} words</strong>
+                    <span className="text-[10px] text-slate-500 block">Ideal: 220–950</span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/10">
+                    <span className="text-slate-400 block">Quantified Metrics</span>
+                    <strong className="text-white">{result.metrics_found ?? 0} found</strong>
+                    <span className="text-[10px] text-slate-500 block">Target: 4–6+</span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/10">
+                    <span className="text-slate-400 block">Action Verbs</span>
+                    <strong className="text-white">{result.action_verbs_found ?? 0} found</strong>
+                    <span className="text-[10px] text-slate-500 block">Target: 6+</span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-white/10">
+                    <span className="text-slate-400 block">Skills Detected</span>
+                    <strong className="text-white">{result.detected_skills?.length ?? 0} matched</strong>
+                    <span className="text-[10px] text-slate-500 block">Target: 8–12+</span>
+                  </div>
+                </div>
+                {result.detected_skills?.length > 0 && (
+                  <p className="text-[11px] text-slate-400">
+                    <strong className="text-slate-200">Detected skills:</strong> {result.detected_skills.join(", ")}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Detailed Step-by-Step How to Raise Your Score */}
             <div className="glass-panel rounded-3xl p-6 md:p-8 backdrop-blur-xl shadow-2xl space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 font-heading">
-                  <AlertTriangle className="w-5 h-5 text-amber-400" />
-                  <span>Prescriptive Remediation Action Items</span>
-                </h3>
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 font-heading">
+                    <AlertTriangle className="w-5 h-5 text-amber-400" />
+                    <span>What to Correct to Raise Your ATS Score</span>
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Follow each fix below and copy the template snippets directly into your resume, then re-run the audit.
+                  </p>
+                </div>
                 <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300">
-                  {result.recommendations?.length || 0} Action Items
+                  {(result.action_plan?.length || result.recommendations?.length || 0)} Action Items
                 </span>
               </div>
 
-              <div className="grid md:grid-cols-2 gap-3.5">
-                {result.recommendations?.map((rec: string, idx: number) => (
-                  <div 
-                    key={idx} 
-                    className="flex items-start justify-between gap-3 bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 hover:border-indigo-500/30 p-4 rounded-2xl text-xs text-slate-700 dark:text-slate-300 transition-all hover:bg-slate-100 dark:hover:bg-slate-950"
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <ArrowRight className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
-                      <span className="leading-relaxed">{rec}</span>
-                    </div>
-                    <button
-                      onClick={() => handleCopyRec(rec, idx)}
-                      title="Copy Action Item"
-                      className="text-slate-500 hover:text-white p-1 rounded-lg hover:bg-white/5 transition-colors shrink-0"
+              {result.action_plan && result.action_plan.length > 0 ? (
+                <div className="grid md:grid-cols-2 gap-4">
+                  {result.action_plan.map((item: any, idx: number) => (
+                    <div
+                      key={idx}
+                      className="bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 hover:border-indigo-500/30 p-5 rounded-2xl text-xs text-slate-700 dark:text-slate-300 space-y-3"
                     >
-                      {copiedIndex === idx ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              item.priority === "High"
+                                ? "bg-red-500/15 text-red-300 border border-red-500/30"
+                                : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                            }`}>
+                              {item.priority} Priority
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                              Est. {item.potential_gain}
+                            </span>
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white">{item.title}</h4>
+                        </div>
+                        {item.template_snippet && (
+                          <button
+                            onClick={() => handleCopyRec(item.template_snippet, idx)}
+                            title="Copy Template Snippet"
+                            className="flex items-center gap-1 text-[11px] text-indigo-300 hover:text-white px-2.5 py-1 rounded-lg bg-indigo-500/10 border border-indigo-500/20 shrink-0"
+                          >
+                            {copiedIndex === idx ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>Copy Template</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+
+                      <p className="text-slate-400 leading-relaxed">
+                        <strong className="text-slate-200">Why it matters:</strong> {item.why_it_matters}
+                      </p>
+                      <p className="text-slate-300 leading-relaxed">
+                        <strong className="text-indigo-300">Exact fix:</strong> {item.exact_fix}
+                      </p>
+
+                      {(item.example_before || item.example_after) && (
+                        <div className="p-3 rounded-xl bg-slate-900/80 border border-white/5 space-y-1.5 text-[11px]">
+                          {item.example_before && (
+                            <p className="text-red-300/90"><strong>Before:</strong> {item.example_before}</p>
+                          )}
+                          {item.example_after && (
+                            <p className="text-emerald-300"><strong>After:</strong> {item.example_after}</p>
+                          )}
+                        </div>
                       )}
-                    </button>
-                  </div>
-                ))}
-              </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid md:grid-cols-2 gap-3.5">
+                  {result.recommendations?.map((rec: string, idx: number) => (
+                    <div
+                      key={idx}
+                      className="flex items-start justify-between gap-3 bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 hover:border-indigo-500/30 p-4 rounded-2xl text-xs text-slate-700 dark:text-slate-300 transition-all hover:bg-slate-100 dark:hover:bg-slate-950"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <ArrowRight className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+                        <span className="leading-relaxed">{rec}</span>
+                      </div>
+                      <button
+                        onClick={() => handleCopyRec(rec, idx)}
+                        title="Copy Action Item"
+                        className="text-slate-500 hover:text-white p-1 rounded-lg hover:bg-white/5 transition-colors shrink-0"
+                      >
+                        {copiedIndex === idx ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {result.score_basis && (
+                <p className="text-[11px] text-slate-500 pt-2 border-t border-white/5">
+                  <strong>Scoring Basis:</strong> {result.score_basis}
+                </p>
+              )}
             </div>
           </motion.div>
         )}
