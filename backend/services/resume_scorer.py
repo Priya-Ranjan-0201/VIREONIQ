@@ -107,6 +107,219 @@ def analyze_resume(sections: dict, target_role: str) -> Tuple[Dict[str, Any], Li
     return scores, entities
 
 
+_TECH_DISPLAY_MAP: Dict[str, str] = {
+    "python": "Python",
+    "javascript": "JavaScript",
+    "typescript": "TypeScript",
+    "c++": "C++",
+    "java": "Java",
+    "go": "Go",
+    "rust": "Rust",
+    "react": "React",
+    "next.js": "Next.js",
+    "angular": "Angular",
+    "node.js": "Node.js",
+    "fastapi": "FastAPI",
+    "express": "Express",
+    "django": "Django",
+    "spring boot": "Spring Boot",
+    "html": "HTML",
+    "css": "CSS",
+    "tailwind": "Tailwind CSS",
+    "docker": "Docker",
+    "kubernetes": "Kubernetes",
+    "aws": "AWS",
+    "gcp": "GCP",
+    "azure": "Azure",
+    "terraform": "Terraform",
+    "git": "Git",
+    "github": "GitHub",
+    "ci/cd": "CI/CD",
+    "sql": "SQL",
+    "postgresql": "PostgreSQL",
+    "mysql": "MySQL",
+    "mongodb": "MongoDB",
+    "redis": "Redis",
+    "kafka": "Kafka",
+    "qdrant": "Qdrant",
+    "scikit-learn": "scikit-learn",
+    "pytorch": "PyTorch",
+    "machine learning": "Machine Learning",
+    "nlp": "NLP",
+    "generative ai": "Generative AI",
+    "linux": "Linux",
+    "rest api": "REST API",
+    "graphql": "GraphQL",
+    "pytest": "pytest",
+    "vitest": "Vitest",
+    "system design": "System Design",
+    "microservices": "Microservices",
+    "pandas": "Pandas",
+    "numpy": "NumPy",
+}
+
+_COMMON_MISSPELLINGS: Dict[str, str] = {
+    "experiance": "experience",
+    "recieve": "receive",
+    "recieved": "received",
+    "managment": "management",
+    "mangement": "management",
+    "developement": "development",
+    "devlopment": "development",
+    "langauge": "language",
+    "algoritm": "algorithm",
+    "algorithim": "algorithm",
+    "databse": "database",
+    "framewrok": "framework",
+    "responsibilty": "responsibility",
+    "responsiblities": "responsibilities",
+    "achievment": "achievement",
+    "acheivement": "achievement",
+    "seperate": "separate",
+    "occured": "occurred",
+    "definately": "definitely",
+    "sucessful": "successful",
+    "sucessfully": "successfully",
+    "performence": "performance",
+    "architechture": "architecture",
+    "comunication": "communication",
+    "collabration": "collaboration",
+    "implmented": "implemented",
+    "implementated": "implemented",
+    "integation": "integration",
+    "deplyoment": "deployment",
+    "deployement": "deployment",
+    "kubernets": "Kubernetes",
+    "postgressql": "PostgreSQL",
+    "javasript": "JavaScript",
+    "typescipt": "TypeScript",
+    "pyhton": "Python",
+    "machien": "machine",
+    "artifical": "artificial",
+    "intellingence": "intelligence",
+    "knowlege": "knowledge",
+    "proficienty": "proficiency",
+    "optimze": "optimize",
+    "optimzation": "optimization",
+    "enviroment": "environment",
+    "maintanence": "maintenance",
+    "teh": "the",
+}
+
+
+def _format_tech_label(kw: str) -> str:
+    return _TECH_DISPLAY_MAP.get(kw.lower(), kw)
+
+
+def _audit_resume_mechanics(cv_text: str) -> List[Dict[str, str]]:
+    """
+    Senior HR & ATS Mechanics Audit:
+    Checks spelling, comma/punctuation spacing, alignment/layout structure,
+    date format consistency, first-person pronouns, and passive phrasing.
+    """
+    import re
+
+    issues: List[Dict[str, str]] = []
+    lines = cv_text.splitlines()
+
+    # 1. Spelling & Typo Check
+    words_found = re.findall(r"\b[a-zA-Z]{3,}\b", cv_text)
+    typos_seen: List[str] = []
+    for w in words_found:
+        wl = w.lower()
+        if wl in _COMMON_MISSPELLINGS and wl not in typos_seen:
+            typos_seen.append(wl)
+    if typos_seen:
+        corrections = ", ".join(f"'{t}' -> '{_COMMON_MISSPELLINGS[t]}'" for t in typos_seen[:5])
+        issues.append({
+            "category": "Spelling & Typos",
+            "severity": "High",
+            "issue": f"Detected {len(typos_seen)} spelling/typo error(s) that reduce recruiter confidence.",
+            "sample": corrections,
+            "recommendation": "Correct every misspelled technical or general term before submitting to any enterprise ATS.",
+        })
+
+    # 2. Comma & Punctuation Spacing Check
+    space_before_comma = re.findall(r"\S+\s+,", cv_text)
+    missing_space_after_comma = re.findall(r"[A-Za-z],[A-Za-z]", cv_text)
+    double_spaces = [ln.strip()[:70] for ln in lines if "  " in ln.strip() and not ln.strip().startswith("-")]
+    if space_before_comma or missing_space_after_comma:
+        samples = (space_before_comma[:2] + missing_space_after_comma[:3])[:4]
+        issues.append({
+            "category": "Comma & Punctuation",
+            "severity": "Medium",
+            "issue": "Inconsistent comma spacing detected (space before comma or missing space after comma).",
+            "sample": " | ".join(s.strip() for s in samples),
+            "recommendation": "Use standard punctuation: no space before commas and exactly one space after every comma (e.g., 'Python, FastAPI, Docker').",
+        })
+    if double_spaces:
+        issues.append({
+            "category": "Spacing & Alignment",
+            "severity": "Low",
+            "issue": f"Found {len(double_spaces)} line(s) with irregular double spacing (often caused by copy-pasting multi-column layouts).",
+            "sample": double_spaces[0],
+            "recommendation": "Replace irregular multi-spaces with single spaces or clean '|' / bullet separators so ATS tokenizers do not split phrases.",
+        })
+
+    # 3. Layout, Pipe-Table & Wall-of-Text Alignment Check
+    pipe_lines = [ln.strip()[:70] for ln in lines if ln.count("|") >= 3]
+    long_unbulleted = [
+        ln.strip()[:75] + "..."
+        for ln in lines
+        if len(ln.strip()) > 190 and not ln.strip().startswith(("-", "•", "*"))
+    ]
+    if pipe_lines:
+        issues.append({
+            "category": "Column & Table Alignment",
+            "severity": "High",
+            "issue": f"Detected {len(pipe_lines)} table/multi-column line(s) with 3+ '|' separators.",
+            "sample": pipe_lines[0],
+            "recommendation": "Enterprise parsers (Workday/Taleo) scramble multi-column tables. Keep at most 1–2 separators on the header line and use clean vertical bullets below.",
+        })
+    if long_unbulleted:
+        issues.append({
+            "category": "Bullet Readability",
+            "severity": "Medium",
+            "issue": f"Found {len(long_unbulleted)} dense paragraph line(s) over 190 characters without bullet points.",
+            "sample": long_unbulleted[0],
+            "recommendation": "Break dense paragraphs into crisp 1–2 line STAR bullets (<= 28 words each) for 6-second recruiter scannability.",
+        })
+
+    # 4. Date Format Consistency Check
+    slash_dates = re.findall(r"\b\d{1,2}/\d{4}\b", cv_text)
+    month_dates = re.findall(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}\b", cv_text, re.I)
+    if slash_dates and month_dates:
+        issues.append({
+            "category": "Date Alignment",
+            "severity": "Low",
+            "issue": "Mixed date formats detected (numeric MM/YYYY alongside Month YYYY).",
+            "sample": f"{slash_dates[0]} vs {month_dates[0]}",
+            "recommendation": "Standardize all dates to one format across the entire resume (recommended: 'May 2024 – Aug 2024').",
+        })
+
+    # 5. Executive Tone: First-Person Pronouns & Weak Passive Phrasing
+    first_person = re.findall(r"\b(?:I|my|me|we|our)\b", cv_text)
+    passive_phrases = re.findall(r"\b(?:responsible for|worked on|helped with|assisted in|duties included)\b", cv_text, re.I)
+    if first_person:
+        issues.append({
+            "category": "Executive Tone",
+            "severity": "Medium",
+            "issue": f"Found {len(first_person)} first-person pronoun(s) ('I', 'my', 'we').",
+            "sample": ", ".join(dict.fromkeys(first_person)),
+            "recommendation": "Remove first-person pronouns; start bullets directly with past-tense ownership verbs (e.g., 'Engineered...', 'Reduced...').",
+        })
+    if passive_phrases:
+        issues.append({
+            "category": "Passive Phrasing",
+            "severity": "Medium",
+            "issue": f"Found {len(passive_phrases)} passive duty phrase(s) instead of impact statements.",
+            "sample": ", ".join(dict.fromkeys(p.lower() for p in passive_phrases)),
+            "recommendation": "Replace 'Responsible for / Worked on' with measurable achievement verbs ('Architected', 'Automated', 'Delivered').",
+        })
+
+    return issues
+
+
 def compute_ats_compatibility_score(
     cv_text: str,
     candidate_skills: Optional[List[str]] = None,
@@ -326,7 +539,8 @@ def compute_ats_compatibility_score(
         })
 
     if has_jd and missing_target_keywords:
-        missing_preview = ", ".join(missing_target_keywords[:8])
+        formatted_missing = [_format_tech_label(k) for k in missing_target_keywords[:8]]
+        missing_preview = ", ".join(formatted_missing)
         recs.append(f"Missing target JD/role keywords: {missing_preview}. Incorporate the ones you genuinely know into your Skills and Project bullets.")
         action_plan.append({
             "priority": "High",
@@ -423,6 +637,44 @@ def compute_ats_compatibility_score(
         {"name": "Summary", "present": has_summary, "points": 2 if has_summary else 0, "max_points": 2},
     ]
 
+    mechanics_issues = _audit_resume_mechanics(cv_text)
+
+    if total_score >= 85 and not mechanics_issues:
+        hr_verdict = "Strong Shortlist Readiness"
+    elif total_score >= 70:
+        hr_verdict = "Competitive — Targeted Polish Recommended"
+    elif total_score >= 50:
+        hr_verdict = "Borderline — Remediate Gaps Before Applying"
+    else:
+        hr_verdict = "High Screen-Out Risk"
+
+    jd_note = (
+        f"Matched {len(matched_target_keywords)}/{len(target_keywords)} target JD keywords."
+        if has_jd
+        else "No Target JD was supplied, so keyword alignment is capped at 20/30 pts."
+    )
+    mechanics_note = (
+        "Zero spelling, comma, or layout defects detected."
+        if not mechanics_issues
+        else f"Identified {len(mechanics_issues)} mechanics/formatting issue(s) (spelling, punctuation, alignment, or tone) that a senior recruiter will notice immediately."
+    )
+
+    executive_review = {
+        "verdict": hr_verdict,
+        "recruiter_summary": (
+            f"Senior HR & ATS Audit Assessment ({total_score}/100): Your document contains {word_count} words, "
+            f"{quantified_count} quantified metric(s), and {action_verb_count} ownership action verb(s). "
+            f"{jd_note} {mechanics_note}"
+        ),
+        "six_second_scan": [
+            f"Header & Parseability: {'Complete plain-text contact & timeline signals.' if parseability_score >= 16 else 'Missing key contact, link, or timeline date signals—fix top header first.'}",
+            f"Structure & Hierarchy: {'Core sections (Experience, Projects, Skills, Education) are cleanly indexed.' if section_score >= 21 else 'Missing or weakly labeled standard headings—use exact ATS section titles.'}",
+            f"Impact & Ownership: {'Strong quantified STAR density.' if quantified_count >= 4 and action_verb_count >= 5 else f'Only {quantified_count}/6 target metrics and {action_verb_count}/6+ action verbs—bullets need harder numbers.'}",
+            f"Typography & Mechanics: {mechanics_note}",
+        ],
+        "mechanics_issues": mechanics_issues,
+    }
+
     return {
         "score": total_score,
         "categories": {
@@ -434,15 +686,16 @@ def compute_ats_compatibility_score(
         "metrics_found": quantified_count,
         "action_verbs_found": action_verb_count,
         "word_count": word_count,
-        "detected_skills": detected_skills,
-        "matched_target_keywords": matched_target_keywords,
-        "missing_target_keywords": missing_target_keywords,
+        "detected_skills": [_format_tech_label(s) for s in detected_skills],
+        "matched_target_keywords": [_format_tech_label(s) for s in matched_target_keywords],
+        "missing_target_keywords": [_format_tech_label(s) for s in missing_target_keywords],
         "has_jd": has_jd,
         "action_verbs_matched": action_matches,
         "parser_checks": parser_checks,
         "section_checks": section_checks,
         "recommendations": recs,
         "action_plan": action_plan,
+        "executive_review": executive_review,
         "score_basis": (
             "Heuristic company-ATS estimate out of 100 (no baseline floor): "
             "Parseability & Contact (20 pts), Section Completeness (25 pts), "

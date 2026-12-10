@@ -41,9 +41,9 @@ def test_jd_keyword_matching_and_no_jd_cap() -> None:
         job_description="Looking for Python, FastAPI, PostgreSQL, Kubernetes, and Redis experience.",
     )
     assert with_jd["has_jd"] is True
-    assert "python" in with_jd["matched_target_keywords"]
-    assert "kubernetes" in with_jd["missing_target_keywords"]
-    assert "redis" in with_jd["missing_target_keywords"]
+    assert "Python" in with_jd["matched_target_keywords"]
+    assert "Kubernetes" in with_jd["missing_target_keywords"]
+    assert "Redis" in with_jd["missing_target_keywords"]
 
 
 def test_strong_resume_reaches_high_score_with_minimal_action_items() -> None:
@@ -91,3 +91,22 @@ def test_docx_parse_extracts_real_words_not_zip_xml_metadata() -> None:
     assert "FastAPI" in extracted
     assert "_rels" not in extracted
     assert "fontTable" not in extracted
+
+
+def test_senior_hr_mechanics_audit_flags_spelling_commas_and_tone() -> None:
+    messy_cv = (
+        "Priya Ranjan | priya@example.com | +91-9876543210 | github.com/priya\n"
+        "Summary: I am responsible for backend developement using Python,FastAPI ,Docker.\n"
+        "Experience: Worked on microservices (05/2024 - 08/2024) and May 2023 - Aug 2023.\n"
+        "Education: B.Tech CS (2021 - 2025)\n"
+    )
+    res = compute_ats_compatibility_score(cv_text=messy_cv)
+    review = res["executive_review"]
+    assert review["verdict"]
+    assert len(review["six_second_scan"]) == 4
+    cats = {m["category"] for m in review["mechanics_issues"]}
+    assert "Spelling & Typos" in cats
+    assert "Comma & Punctuation" in cats
+    assert "Executive Tone" in cats
+    assert "Passive Phrasing" in cats
+    assert "Date Alignment" in cats

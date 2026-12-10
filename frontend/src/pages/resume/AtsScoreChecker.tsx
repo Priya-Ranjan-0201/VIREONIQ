@@ -13,6 +13,7 @@ import {
     Gauge,
     Layers,
     RefreshCw,
+    ShieldCheck,
     Sparkles,
     UploadCloud
 } from "lucide-react";
@@ -568,6 +569,92 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
                 )}
               </div>
             </div>
+
+            {/* Senior HR & ATS Mechanics Audit (Spelling, Commas, Alignment, Tone) */}
+            {result.executive_review && (
+              <div className="glass-panel rounded-3xl p-6 md:p-8 backdrop-blur-xl shadow-2xl space-y-5 border border-indigo-500/20">
+                <div className="flex items-start justify-between flex-wrap gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-5 h-5 text-indigo-400" />
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white font-heading">
+                        Senior HR &amp; ATS Compliance Officer Brief
+                      </h3>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1 leading-relaxed max-w-3xl">
+                      {result.executive_review.recruiter_summary}
+                    </p>
+                  </div>
+                  <span className={`text-xs font-bold px-3 py-1.5 rounded-full border shrink-0 ${
+                    result.score >= 85
+                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                      : result.score >= 70
+                      ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-300"
+                      : result.score >= 50
+                      ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                      : "bg-rose-500/10 border-rose-500/30 text-rose-300"
+                  }`}>
+                    {result.executive_review.verdict}
+                  </span>
+                </div>
+
+                {/* 6-Second Recruiter Scan */}
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  {(result.executive_review.six_second_scan || []).map((line: string, idx: number) => (
+                    <div key={idx} className="p-3 rounded-xl bg-slate-950/60 border border-white/10 text-xs text-slate-300 leading-relaxed">
+                      {line}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Spelling, Comma, Alignment & Tone Findings */}
+                <div className="space-y-3 pt-2 border-t border-white/10">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                      Spelling, Comma, Alignment &amp; Executive Tone Audit
+                    </h4>
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      {(result.executive_review.mechanics_issues || []).length} issue(s) flagged
+                    </span>
+                  </div>
+
+                  {(result.executive_review.mechanics_issues || []).length > 0 ? (
+                    <div className="grid md:grid-cols-2 gap-3">
+                      {result.executive_review.mechanics_issues.map((m: any, i: number) => (
+                        <div key={i} className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-white">{m.category}</span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              m.severity === "High"
+                                ? "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                                : m.severity === "Medium"
+                                ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                                : "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                            }`}>
+                              {m.severity}
+                            </span>
+                          </div>
+                          <p className="text-slate-300 leading-relaxed">{m.issue}</p>
+                          {m.sample && (
+                            <div className="p-2 rounded-lg bg-slate-900 border border-white/5 font-mono text-[11px] text-amber-300 break-words">
+                              Detected: {m.sample}
+                            </div>
+                          )}
+                          <p className="text-emerald-300/90 leading-relaxed">
+                            <strong className="text-emerald-300">Officer Fix:</strong> {m.recommendation}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-300 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Clean mechanics: No common misspellings, comma spacing errors, table-alignment issues, or passive first-person phrasing detected.</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Detailed Step-by-Step How to Raise Your Score */}
             <div className="glass-panel rounded-3xl p-6 md:p-8 backdrop-blur-xl shadow-2xl space-y-4">
