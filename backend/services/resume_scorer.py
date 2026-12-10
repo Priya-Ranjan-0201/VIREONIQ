@@ -109,14 +109,16 @@ def analyze_resume(sections: dict, target_role: str) -> Tuple[Dict[str, Any], Li
 
 def compute_ats_compatibility_score(
     cv_text: str,
-    candidate_skills: Optional[List[str]] = None
+    candidate_skills: Optional[List[str]] = None,
+    job_description: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Computes an advanced ATS compatibility score calibrated for Tier-1 MNC hiring:
-      1. Structural Section Completeness (35% weight)
-      2. Skill Keyword Density & Taxonomy Alignment (25% weight)
-      3. Quantified Impact & STAR Metric Density (25% weight)
-      4. Formatting & Readability Compliance (15% weight)
+    Company-grade ATS Compatibility & Parser Simulation (Greenhouse / Lever / Workday style).
+    Scores out of 100 across 4 zero-floor pillars:
+      1. Parseability & Contact (20 pts)
+      2. Section Completeness (25 pts)
+      3. Role / JD Keyword Alignment (30 pts; capped at 20 if no Target JD provided)
+      4. Quantified Impact & STAR Ownership (25 pts)
     """
     import re
 
@@ -124,61 +126,102 @@ def compute_ats_compatibility_score(
         return {
             "score": 0,
             "categories": {
+                "Parseability & Contact": 0,
                 "Section Completeness": 0,
-                "Skill Keyword Density": 0,
-                "Quantified Impact & STAR": 0,
-                "Formatting & Readability": 0
+                "JD / Skill Alignment": 0,
+                "Quantified Impact & STAR": 0
             },
-            "recommendations": ["Upload or paste your resume text to receive an ATS score."]
+            "recommendations": ["Upload or paste your resume text to receive an ATS score."],
+            "action_plan": [],
+            "parser_checks": [],
+            "section_checks": [],
+            "matched_target_keywords": [],
+            "missing_target_keywords": [],
+            "has_jd": False,
         }
 
     text_lower = cv_text.lower()
-    skills = candidate_skills or []
+    jd_lower = (job_description or "").lower()
+    skills = [s.strip() for s in (candidate_skills or []) if s and s.strip()]
 
-    # 1. Structural Section Checks (Max 35 points)
-    # Recognize both professional industry and academic/student technical formats (Harvard / Wall Street)
+    # 1. Parseability & Contact Checks (Max 20 pts, 0 free floor)
+    has_email = bool(re.search(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", cv_text))
+    has_phone = bool(re.search(r"(?:\+?\d{1,3}[\s-]?)?\(?\d{3,5}\)?[\s.-]?\d{3,5}[\s.-]?\d{4}", cv_text))
+    has_links = bool(re.search(r"(?:github\.com/|linkedin\.com/in/|https?://)", text_lower))
+    has_dates = bool(re.search(r"\b(?:199\d|20[0-3]\d)\b|\bpresent\b", text_lower))
+    words = cv_text.split()
+    word_count = len(words)
+    pipe_lines = sum(1 for ln in cv_text.splitlines() if ln.count("|") >= 3)
+    clean_length = (250 <= word_count <= 850) and (pipe_lines <= 2)
+
+    parseability_score = (
+        (5.0 if has_email else 0.0)
+        + (3.0 if has_phone else 0.0)
+        + (4.0 if has_links else 0.0)
+        + (4.0 if has_dates else 0.0)
+        + (4.0 if clean_length else (2.0 if 180 <= word_count <= 1100 else 0.0))
+    )
+
+    parser_checks = [
+        {"name": "Email Address", "passed": has_email, "points": 5 if has_email else 0, "max_points": 5},
+        {"name": "Phone Number", "passed": has_phone, "points": 3 if has_phone else 0, "max_points": 3},
+        {"name": "GitHub / LinkedIn URL", "passed": has_links, "points": 4 if has_links else 0, "max_points": 4},
+        {"name": "Timeline Dates (Years)", "passed": has_dates, "points": 4 if has_dates else 0, "max_points": 4},
+        {"name": "Length & Table-Free Layout", "passed": clean_length, "points": 4 if clean_length else 0, "max_points": 4},
+    ]
+
+    # 2. Structural Section Checks (Max 25 pts, 0 free floor)
     has_summary = any(x in text_lower for x in ["summary", "profile", "about me", "professional summary", "executive summary", "objective", "overview"])
     has_education = any(x in text_lower for x in ["education", "academic", "university", "college", "institute", "iit", "nit", "iiit", "degree", "bachelor", "master", "b.s.", "m.s.", "b.tech", "m.tech", "school", "cgpa", "percentage", "matriculation", "intermediate"])
     has_experience = any(x in text_lower for x in ["experience", "employment", "work history", "professional experience", "career history", "internship", "internships", "training", "trainings", "industrial training"])
     has_projects = any(x in text_lower for x in ["projects", "personal projects", "key projects", "technical projects", "open source", "academic projects"])
-    has_skills = bool(candidate_skills) or any(x in text_lower for x in ["skills", "technical skills", "competencies", "technologies", "languages", "frameworks", "tools & platforms"])
-    has_certs_or_extra = any(x in text_lower for x in ["certifications", "certificates", "certified", "hackathon", "extra-curricular", "activities", "achievements", "kaggle", "competitions"])
+    has_skills = bool(skills) or any(x in text_lower for x in ["skills", "technical skills", "competencies", "technologies", "languages", "frameworks", "tools & platforms"])
 
-    # High-density tech resumes often omit summaries to maximize room for projects and internships
-    section_score = 0.0
-    if has_experience:
-        section_score += 10.0
-    if has_projects:
-        section_score += 9.0
-    if has_skills:
-        section_score += 8.0
-    if has_education:
-        section_score += 8.0
-    if has_summary:
-        section_score += 5.0
-    if has_certs_or_extra:
-        section_score += 5.0
-    section_score = min(35.0, section_score)
+    section_score = (
+        (8.0 if has_experience else 0.0)
+        + (6.0 if has_projects else 0.0)
+        + (5.0 if has_skills else 0.0)
+        + (4.0 if has_education else 0.0)
+        + (2.0 if has_summary else 0.0)
+    )
 
-    # 2. Skill Density (Max 25 points)
-    # Check both candidate_skills argument and skills embedded in resume
-    detected_skills = list(skills)
+    # 3. Role / JD Keyword Alignment (Max 30 pts, 0 free floor)
     common_tech = [
-        "python", "javascript", "typescript", "c++", "java", "react", "react.js", "angular", "node.js",
-        "fastapi", "express", "html", "css", "tailwind", "docker", "kubernetes", "aws", "git", "github",
-        "sql", "postgresql", "mongodb", "redis", "scikit-learn", "machine learning", "nlp", "generative ai",
-        "gemini", "linux", "rest api", "graphql", "ag-grid", "jasmine", "vite", "pandas", "numpy", "streamlit"
+        "python", "javascript", "typescript", "c++", "java", "go", "rust", "react", "next.js",
+        "angular", "node.js", "fastapi", "express", "django", "spring boot", "html", "css", "tailwind",
+        "docker", "kubernetes", "aws", "gcp", "azure", "terraform", "git", "github", "ci/cd",
+        "sql", "postgresql", "mysql", "mongodb", "redis", "kafka", "qdrant", "scikit-learn",
+        "pytorch", "machine learning", "nlp", "generative ai", "linux", "rest api", "graphql",
+        "pytest", "vitest", "system design", "microservices", "pandas", "numpy",
     ]
-    for ct in common_tech:
-        if ct in text_lower and ct not in [s.lower() for s in detected_skills]:
-            detected_skills.append(ct)
+    detected_skills = [ct for ct in common_tech if ct in text_lower]
 
-    skill_count = len(detected_skills)
-    skill_score = min(25.0, 15.0 + (min(10, skill_count) * 1.0)) if skill_count >= 3 else (skill_count * 4.0)
+    target_keywords: List[str] = []
+    for s in skills:
+        sl = s.lower()
+        if sl not in target_keywords:
+            target_keywords.append(sl)
+    if jd_lower.strip():
+        for ct in common_tech:
+            if ct in jd_lower and ct not in target_keywords:
+                target_keywords.append(ct)
 
-    # 3. Quantified Impact & Action Verb / STAR Density (Max 25 points)
-    # Includes standard metrics, technical benchmark metrics, performance indices, and academic metrics
-    metric_regex = r"(\d+(?:\.\d+)?%|\$\d+(?:,\d+)*(?:\.\d+)?(?:k|m|b)?|₹\d+(?:,\d+)*(?:\.\d+)?(?:l|cr|k)?|\d+\+?\s*(?:users|requests|req/sec|ms|events|queries|nodes|clusters|seconds|minutes|hours|days|years|clients|customers|rps|tps|lpa|stars|downloads)|\b\d+x\b|cgpa:\s*\d+(?:\.\d+)?|percentage:\s*\d+(?:\.\d+)?%?|f1-score|roc-auc|oof|latency|throughput|load time|sub-second|real-time|v3|manifest v3|ag-grid|server-side pagination)"
+    has_jd = bool(target_keywords)
+    matched_target_keywords: List[str] = []
+    missing_target_keywords: List[str] = []
+
+    if target_keywords:
+        for kw in target_keywords:
+            if kw in text_lower:
+                matched_target_keywords.append(kw)
+            else:
+                missing_target_keywords.append(kw)
+        keyword_score = round(30.0 * (len(matched_target_keywords) / len(target_keywords)), 2)
+    else:
+        keyword_score = min(20.0, len(detected_skills) * 1.5)
+
+    # 4. Quantified Impact & Action Verb / STAR Density (Max 25 pts, 0 free floor)
+    metric_regex = r"(\d+(?:\.\d+)?%|\$\d+(?:,\d+)*(?:\.\d+)?(?:k|m|b)?|₹\d+(?:,\d+)*(?:\.\d+)?(?:l|cr|k)?|\d+\+?\s*(?:users|requests|req/sec|ms|events|queries|nodes|clusters|seconds|minutes|hours|days|years|clients|customers|rps|tps|lpa|stars|downloads|skus|records)|\b\d+(?:\.\d+)?x\b|cgpa:\s*\d+(?:\.\d+)?|gpa:\s*\d+(?:\.\d+)?|f1-score|roc-auc|99\.\d+%)"
     quantified_matches = re.findall(metric_regex, text_lower)
     quantified_count = len(quantified_matches)
 
@@ -192,25 +235,53 @@ def compute_ats_compatibility_score(
     action_matches = [v for v in action_verbs if re.search(r"\b" + v + r"\b", text_lower)]
     action_verb_count = len(action_matches)
 
-    impact_score = min(25.0, 10.0 + (min(6, quantified_count) * 1.5) + (min(6, action_verb_count) * 1.0))
+    impact_score = min(15.0, quantified_count * 2.5) + min(10.0, action_verb_count * 1.5)
 
-    # 4. Readability & Formatting (Max 15 points)
-    words = cv_text.split()
-    word_count = len(words)
-    readability_score = 15.0 if 220 <= word_count <= 950 else (12.0 if 150 <= word_count < 220 or 950 < word_count <= 1300 else 8.0)
+    total_score = round(parseability_score + section_score + keyword_score + impact_score)
+    total_score = max(0, min(99, total_score))
 
-    total_score = round(section_score + skill_score + impact_score + readability_score)
-    total_score = max(35, min(99, total_score))
+    recs: List[str] = []
+    action_plan: List[Dict[str, str]] = []
 
-    recs = []
-    action_plan = []
+    if not has_email or not has_phone or not has_links:
+        missing_contact = [
+            label for label, ok in [
+                ("email address", has_email),
+                ("phone number", has_phone),
+                ("GitHub/LinkedIn URL", has_links),
+            ] if not ok
+        ]
+        recs.append(f"Add missing contact details ({', '.join(missing_contact)}) at the top in plain text so ATS parsers can index your profile.")
+        action_plan.append({
+            "priority": "High",
+            "title": f"Add Missing Contact Info ({', '.join(missing_contact)})",
+            "potential_gain": "+3 to +12 pts",
+            "why_it_matters": "Enterprise ATS parsers (Greenhouse, Lever, Workday) extract contact info from plain text at the top. Missing links or email causes incomplete candidate profiles.",
+            "exact_fix": "Place your Name, Email, Phone, LinkedIn, and GitHub on the top 2 lines in plain text (never inside a header/footer box or image).",
+            "example_before": "Priya Ranjan (missing links or hidden in PDF header)",
+            "example_after": "Priya Ranjan | priya@example.com | +91-9876543210 | github.com/priya | linkedin.com/in/priya",
+            "template_snippet": "<Full Name>\n<email@domain.com> | <+91-XXXXXXXXXX> | github.com/<username> | linkedin.com/in/<username>",
+        })
+
+    if not has_dates:
+        recs.append("Include clear start and end years (e.g., May 2024 – Aug 2024) on Experience and Education entries for ATS timeline parsing.")
+        action_plan.append({
+            "priority": "High",
+            "title": "Add Timeline Dates (Month & Year)",
+            "potential_gain": "+4 pts",
+            "why_it_matters": "ATS systems calculate years of experience and graduation year directly from date ranges. Missing dates can misclassify your seniority.",
+            "exact_fix": "Add 'Month YYYY – Month YYYY' or 'YYYY – Present' to every role, project, and degree.",
+            "example_before": "Software Intern, Acme Corp",
+            "example_after": "Software Engineering Intern, Acme Corp (May 2025 – Jul 2025)",
+            "template_snippet": "<Role> — <Company> (<Month YYYY> – <Month YYYY>)",
+        })
 
     if not has_experience:
         recs.append("Detail your Work Experience or Internships with quantified achievements using the STAR methodology.")
         action_plan.append({
             "priority": "High",
             "title": "Add Work Experience or Internships Section",
-            "potential_gain": "+10 pts",
+            "potential_gain": "+8 pts",
             "why_it_matters": "ATS parsers look for a dedicated Experience or Internships heading to verify real-world application of your skills.",
             "exact_fix": "Add an 'Experience' or 'Internships' section with role title, organization, dates, and 2–4 STAR bullets.",
             "example_before": "Worked on backend APIs during summer internship.",
@@ -222,105 +293,160 @@ def compute_ats_compatibility_score(
         action_plan.append({
             "priority": "High",
             "title": "Add Technical Projects with Links & Impact",
-            "potential_gain": "+9 pts",
+            "potential_gain": "+6 pts",
             "why_it_matters": "For students and early-career engineers, a Projects section is the strongest proof of hands-on engineering.",
             "exact_fix": "Include a 'Projects' heading with 2–3 projects, tech stack, GitHub/live URL, and 1 measurable outcome each.",
             "example_before": "Built an e-commerce website in React.",
             "example_after": "Architected a full-stack e-commerce platform (React, FastAPI, PostgreSQL) supporting 1,200+ SKUs with sub-150ms search latency.",
             "template_snippet": "PROJECTS\n<Project Name> | <Tech Stack> | <GitHub URL>\n- Built <what it does> serving <scale/users>, achieving <measurable result>.",
         })
-    if len(detected_skills) < 6:
+    if not has_education:
+        recs.append("Add an Education section with degree, institution name, graduation year, and CGPA/percentage.")
+        action_plan.append({
+            "priority": "Medium",
+            "title": "Add Education Section with Graduation Year",
+            "potential_gain": "+4 pts",
+            "why_it_matters": "Campus and early-career ATS filters screen strictly on degree, branch, and expected graduation year.",
+            "exact_fix": "Include a dedicated 'Education' heading with degree, university/college, graduation year, and CGPA.",
+            "example_before": "B.Tech student",
+            "example_after": "B.Tech in Computer Science & Engineering, ABC Institute of Technology (2022 – 2026) | CGPA: 8.6/10",
+            "template_snippet": "EDUCATION\n<Degree & Branch>, <Institution> (<Start Year> – <Grad Year>) | CGPA: <X.X/10>",
+        })
+    if not has_summary:
+        recs.append("Add a concise 2-line Summary targeted to the exact role title you are applying for.")
+        action_plan.append({
+            "priority": "Low",
+            "title": "Add a Focused 2-Line Role Summary",
+            "potential_gain": "+2 pts",
+            "why_it_matters": "Recruiters spend 6–8 seconds on first scan; a 2-line summary anchors your target role and top 3–4 stack keywords.",
+            "exact_fix": "Add a 'Summary' heading above Experience/Education stating your target role, core stack, and 1 proof point.",
+            "example_before": "Hardworking student looking for an opportunity.",
+            "example_after": "Final-year CS undergrad specializing in Python, FastAPI, and React; built 3 production-tested web apps serving 1,000+ test requests.",
+            "template_snippet": "SUMMARY\n<Target Role> with hands-on experience in <Top 3 Skills>; delivered <key measurable project/internship outcome>.",
+        })
+
+    if has_jd and missing_target_keywords:
+        missing_preview = ", ".join(missing_target_keywords[:8])
+        recs.append(f"Missing target JD/role keywords: {missing_preview}. Incorporate the ones you genuinely know into your Skills and Project bullets.")
+        action_plan.append({
+            "priority": "High",
+            "title": f"Cover Missing Target Keywords ({len(missing_target_keywords)} missing)",
+            "potential_gain": f"+{max(3, round(30 - keyword_score))} pts",
+            "why_it_matters": "Real company ATS search relies heavily on exact keyword matching against the Job Description. Missing required stack keywords lowers recruiter search rank.",
+            "exact_fix": f"Add genuine experience or skills for: {missing_preview}. Never stuff keywords you cannot defend in an interview.",
+            "example_before": "Built backend services for a web app.",
+            "example_after": f"Built REST APIs using {missing_preview}, with automated tests and containerized deployment.",
+            "template_snippet": f"TECHNICAL SKILLS\nTarget Stack Coverage: {missing_preview}",
+        })
+    elif not has_jd:
+        recs.append("Paste a Target Job Description or target skills to unlock full 30-pt JD alignment scoring (currently capped at 20/30 without a JD).")
+        action_plan.append({
+            "priority": "High",
+            "title": "Evaluate Against a Real Target Job Description",
+            "potential_gain": "Up to +10 pts",
+            "why_it_matters": "Companies never score a resume in a vacuum—they score it against a specific Job Description. Without a JD, keyword scoring is capped at 20/30.",
+            "exact_fix": "Paste the full Job Description you are applying to into the Target Job Description field and re-run.",
+            "example_before": "Generic resume check with no target role",
+            "example_after": "Resume matched directly against Backend Engineer / SDE-1 JD requirements",
+            "template_snippet": "",
+        })
+    elif len(detected_skills) < 6:
         recs.append("Include more industry-standard technical competencies to satisfy ATS keyword filters.")
         action_plan.append({
             "priority": "High",
             "title": "Expand Technical Skills Section (Aim for 8–12 Core Skills)",
-            "potential_gain": "+8 to +15 pts",
-            "why_it_matters": f"Only {skill_count} canonical skill(s) detected. ATS keyword filters typically require 6+ matching languages, frameworks, and tools.",
+            "potential_gain": "+6 to +12 pts",
+            "why_it_matters": f"Only {len(detected_skills)} canonical skill(s) detected. ATS keyword filters typically require 6+ matching languages, frameworks, and tools.",
             "exact_fix": "Add a clear 'Technical Skills' section grouped by Languages, Frameworks, Databases, and DevOps/Tools.",
             "example_before": "Skills: Python, SQL",
             "example_after": "Technical Skills: Python, TypeScript, FastAPI, React, PostgreSQL, Redis, Docker, Git, Linux, REST APIs",
             "template_snippet": "TECHNICAL SKILLS\nLanguages: Python, TypeScript, C++\nFrameworks: React, FastAPI, Node.js\nDatabases & Cloud: PostgreSQL, Redis, Docker, AWS, Git",
         })
-    if quantified_count < 2:
-        recs.append("Quantify your achievements: incorporate measurable metrics (e.g., 'reduced latency by 45%', 'scaled to 10M+ events', 'F1-score 0.94').")
+
+    if quantified_count < 4:
+        recs.append(f"Quantify more achievements ({quantified_count} found; aim for 4–6+ measurable metrics such as latency %, users, accuracy, or scale).")
         action_plan.append({
             "priority": "High",
-            "title": "Add Measurable Numbers & Outcomes",
-            "potential_gain": "+6 to +9 pts",
-            "why_it_matters": f"Only {quantified_count} metric(s) found. Numbers (%, ms, users, x speedup, test coverage) prove real impact over vague claims.",
+            "title": f"Increase Quantified Metrics ({quantified_count}/6 target found)",
+            "potential_gain": f"+{max(2, round(15 - min(15.0, quantified_count * 2.5)))} pts",
+            "why_it_matters": f"Only {quantified_count} metric(s) found. Real hiring bar expects 4–6+ concrete numbers (%, ms, users, x speedup, test coverage) across bullets.",
             "exact_fix": "Attach at least 1 number to every project/experience bullet (latency, users, accuracy, dataset size, or time saved).",
             "example_before": "Optimized database queries to make the app faster.",
             "example_after": "Optimized PostgreSQL indexing and connection pooling, cutting query latency from 420ms to 85ms (80% faster).",
             "template_snippet": "- Reduced <bottleneck> by <X>% (<before> -> <after>) across <N> requests/users.",
         })
-    if action_verb_count < 3:
-        recs.append("Elevate action verbs: replace passive phrasing with strong leadership verbs like 'Architected', 'Spearheaded', 'Engineered'.")
+    if action_verb_count < 5:
+        recs.append(f"Use stronger engineering ownership verbs ({action_verb_count}/6+ found): e.g., 'Architected', 'Engineered', 'Optimized', 'Automated'.")
         action_plan.append({
             "priority": "Medium",
-            "title": "Start Bullets with Strong Engineering Action Verbs",
-            "potential_gain": "+4 to +6 pts",
-            "why_it_matters": f"Only {action_verb_count} strong verb(s) detected. Avoid 'Responsible for' or 'Helped with'; lead with ownership verbs.",
+            "title": f"Upgrade Bullet Action Verbs ({action_verb_count}/6+ target)",
+            "potential_gain": f"+{max(2, round(10 - min(10.0, action_verb_count * 1.5)))} pts",
+            "why_it_matters": f"Only {action_verb_count} strong verb(s) detected. Avoid 'Responsible for' or 'Helped with'; lead every bullet with ownership verbs.",
             "exact_fix": "Begin each bullet with verbs like Engineered, Architected, Automated, Optimized, Implemented, Deployed, or Reduced.",
             "example_before": "Responsible for testing and deploying the app.",
             "example_after": "Automated CI/CD testing and containerized deployment with Docker, cutting release regressions to zero.",
             "template_snippet": "Strong verbs: Architected | Engineered | Automated | Optimized | Implemented | Deployed | Reduced | Scaled",
         })
-    if word_count < 220:
-        recs.append("Your resume is too short (under 220 words). Elaborate on technical responsibilities and measurable outcomes.")
+    if word_count < 250:
+        recs.append(f"Your resume is short ({word_count} words). Aim for 300–700 words of concrete technical bullets.")
         action_plan.append({
             "priority": "Medium",
-            "title": "Increase Content Depth to 220–650 Words",
-            "potential_gain": "+3 to +7 pts",
-            "why_it_matters": f"Current length is {word_count} words. Very short resumes lack context for both ATS keyword matching and human reviewers.",
-            "exact_fix": "Aim for 300–650 words on a single page: 2–3 bullets per project/role plus grouped technical skills and education.",
+            "title": "Increase Content Depth to 300–700 Words",
+            "potential_gain": "+2 to +4 pts",
+            "why_it_matters": f"Current length is {word_count} words. Short resumes lack context for both ATS keyword matching and human reviewers.",
+            "exact_fix": "Aim for 300–700 words on a single page: 2–3 bullets per project/role plus grouped technical skills and education.",
             "example_before": f"Current length: {word_count} words",
-            "example_after": "Target length: 300–650 words (1-page dense technical resume)",
+            "example_after": "Target length: 300–700 words (1-page dense technical resume)",
             "template_snippet": "SUMMARY\n<Degree/Role> focused on <domain> with hands-on experience in <top 3 technologies>.",
         })
-    elif word_count > 950:
-        recs.append("Your resume exceeds 950 words. Trim older or non-relevant details to keep it crisp and scannable.")
+    elif word_count > 850:
+        recs.append(f"Your resume is {word_count} words. Tighten to 350–800 words so high-signal skills stay above the fold.")
         action_plan.append({
             "priority": "Medium",
-            "title": "Tighten Resume Length Below 950 Words",
-            "potential_gain": "+3 to +7 pts",
+            "title": "Tighten Resume Length to 350–800 Words",
+            "potential_gain": "+2 to +4 pts",
             "why_it_matters": f"Current length is {word_count} words. Overly long resumes dilute high-signal keywords.",
-            "exact_fix": "Keep 1–2 pages max; remove generic soft skills and keep 2–4 high-impact bullets per entry.",
+            "exact_fix": "Keep 1 page for <3 yrs experience; remove generic soft skills and keep 2–4 high-impact bullets per entry.",
             "example_before": f"Current length: {word_count} words",
-            "example_after": "Target length: 400–850 words",
+            "example_after": "Target length: 400–750 words",
             "template_snippet": "",
         })
 
     if not recs:
-        recs.append("Your resume structure, STAR metric density, and keyword alignment satisfy top-tier MNC ATS filters!")
+        recs.append("Strong parseability, section structure, JD keyword alignment, and quantified STAR bullets.")
 
     section_checks = [
-        {"name": "Experience / Internships", "present": has_experience, "points": 10 if has_experience else 0, "max_points": 10},
-        {"name": "Key Projects", "present": has_projects, "points": 9 if has_projects else 0, "max_points": 9},
-        {"name": "Technical Skills", "present": has_skills, "points": 8 if has_skills else 0, "max_points": 8},
-        {"name": "Education", "present": has_education, "points": 8 if has_education else 0, "max_points": 8},
-        {"name": "Summary", "present": has_summary, "points": 5 if has_summary else 0, "max_points": 5},
-        {"name": "Certifications / Achievements", "present": has_certs_or_extra, "points": 5 if has_certs_or_extra else 0, "max_points": 5},
+        {"name": "Experience / Internships", "present": has_experience, "points": 8 if has_experience else 0, "max_points": 8},
+        {"name": "Key Projects", "present": has_projects, "points": 6 if has_projects else 0, "max_points": 6},
+        {"name": "Technical Skills", "present": has_skills, "points": 5 if has_skills else 0, "max_points": 5},
+        {"name": "Education", "present": has_education, "points": 4 if has_education else 0, "max_points": 4},
+        {"name": "Summary", "present": has_summary, "points": 2 if has_summary else 0, "max_points": 2},
     ]
 
     return {
         "score": total_score,
         "categories": {
-            "Section Completeness": round((section_score / 35.0) * 100),
-            "Skill Keyword Density": round((skill_score / 25.0) * 100),
+            "Parseability & Contact": round((parseability_score / 20.0) * 100),
+            "Section Completeness": round((section_score / 25.0) * 100),
+            "JD / Skill Alignment": round((keyword_score / 30.0) * 100),
             "Quantified Impact & STAR": round((impact_score / 25.0) * 100),
-            "Formatting & Readability": round((readability_score / 15.0) * 100)
         },
         "metrics_found": quantified_count,
         "action_verbs_found": action_verb_count,
         "word_count": word_count,
         "detected_skills": detected_skills,
+        "matched_target_keywords": matched_target_keywords,
+        "missing_target_keywords": missing_target_keywords,
+        "has_jd": has_jd,
         "action_verbs_matched": action_matches,
+        "parser_checks": parser_checks,
         "section_checks": section_checks,
         "recommendations": recs,
         "action_plan": action_plan,
         "score_basis": (
-            "Heuristic estimate out of 100: Section Completeness (up to 35 pts), "
-            "Skill Keyword Density (up to 25 pts), Quantified Impact & Action Verbs (up to 25 pts), "
-            "and Word-Count Readability (up to 15 pts). Not a hiring prediction."
+            "Heuristic company-ATS estimate out of 100 (no baseline floor): "
+            "Parseability & Contact (20 pts), Section Completeness (25 pts), "
+            "JD / Skill Alignment (30 pts; capped at 20 if no Target JD provided), "
+            "and Quantified Impact & STAR Verbs (25 pts). Estimate only, not a hiring prediction."
         ),
     }

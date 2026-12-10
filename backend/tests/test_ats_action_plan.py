@@ -3,37 +3,69 @@
 from services.resume_scorer import compute_ats_compatibility_score
 
 
-def test_sparse_resume_returns_detailed_action_plan_and_section_checks() -> None:
+def test_sparse_resume_has_no_floor_and_returns_parser_and_action_plan() -> None:
     res = compute_ats_compatibility_score(
         cv_text="B.Tech Computer Science student looking for software engineering role.",
         candidate_skills=[],
     )
-    assert res["score"] >= 35
+    assert res["score"] < 35
+    assert "parser_checks" in res
+    assert len(res["parser_checks"]) == 5
     assert "section_checks" in res
-    assert len(res["section_checks"]) == 6
+    assert len(res["section_checks"]) == 5
     assert any(not s["present"] and s["name"] == "Experience / Internships" for s in res["section_checks"])
 
     assert "action_plan" in res
-    assert len(res["action_plan"]) >= 4
+    assert len(res["action_plan"]) >= 5
     first = res["action_plan"][0]
     for key in ("priority", "title", "potential_gain", "why_it_matters", "exact_fix", "template_snippet"):
         assert first.get(key), f"Missing {key} in action_plan item"
-    assert "Not a hiring prediction" in res["score_basis"]
+    assert "not a hiring prediction" in res["score_basis"].lower()
+
+
+def test_jd_keyword_matching_and_no_jd_cap() -> None:
+    cv = (
+        "Jane Doe | jane@example.com | +91-9876543210 | github.com/janedoe\n"
+        "Summary: Backend developer.\n"
+        "Experience: Engineered Python and FastAPI APIs (2024 - 2025), cutting latency by 30% for 5000+ users.\n"
+        "Projects: Built PostgreSQL service with Docker.\n"
+        "Skills: Python, FastAPI, PostgreSQL, Docker\n"
+        "Education: B.Tech CS (2021 - 2025)\n"
+    )
+    no_jd = compute_ats_compatibility_score(cv_text=cv)
+    assert no_jd["has_jd"] is False
+    assert no_jd["categories"]["JD / Skill Alignment"] <= 67
+
+    with_jd = compute_ats_compatibility_score(
+        cv_text=cv,
+        job_description="Looking for Python, FastAPI, PostgreSQL, Kubernetes, and Redis experience.",
+    )
+    assert with_jd["has_jd"] is True
+    assert "python" in with_jd["matched_target_keywords"]
+    assert "kubernetes" in with_jd["missing_target_keywords"]
+    assert "redis" in with_jd["missing_target_keywords"]
 
 
 def test_strong_resume_reaches_high_score_with_minimal_action_items() -> None:
     strong_cv = """
+    Priya Ranjan | priya@example.com | +91-9876543210 | github.com/priya | linkedin.com/in/priya
     Summary: Backend Software Engineer focused on distributed Python and PostgreSQL systems.
-    Experience: Engineered FastAPI microservices and Redis caching, reducing p95 latency by 45% across 10M+ requests.
-    Automated CI/CD pipelines with Docker and Kubernetes, cutting deployment failures by 60%.
-    Projects: Built open-source semantic search engine using Python, Qdrant, and TypeScript with 92% recall.
+    Experience:
+    - Engineered FastAPI microservices and Redis caching (May 2024 - Dec 2024), reducing p95 latency by 45% across 10M+ requests.
+    - Automated CI/CD pipelines with Docker and Kubernetes, cutting deployment failures by 60% and saving 12 hours weekly.
+    - Architected async task queues serving 50000+ users with 99.95% uptime.
+    Projects:
+    - Built open-source semantic search engine using Python, Qdrant, and TypeScript with 92% recall across 100k+ records.
+    - Implemented SQL query optimizer and deployed monitoring, improving throughput by 3x.
     Technical Skills: Python, TypeScript, FastAPI, React, PostgreSQL, Redis, Docker, Kubernetes, AWS, Git, Linux.
-    Education: B.Tech Computer Science, CGPA: 8.7.
-    Certifications: AWS Certified Developer.
-    """ + (" Scaled microservices and optimized SQL queries by 30%." * 20)
+    Education: B.Tech Computer Science (2021 - 2025), CGPA: 8.7.
+    """ + (" Developed and optimized scalable backend modules." * 25)
 
-    res = compute_ats_compatibility_score(cv_text=strong_cv, candidate_skills=["Python", "FastAPI", "PostgreSQL"])
+    res = compute_ats_compatibility_score(
+        cv_text=strong_cv,
+        candidate_skills=["Python", "FastAPI", "PostgreSQL", "Docker", "Redis"],
+    )
     assert res["score"] >= 85
-    assert res["metrics_found"] >= 3
-    assert res["action_verbs_found"] >= 4
+    assert res["metrics_found"] >= 6
+    assert res["action_verbs_found"] >= 7
     assert len(res["action_plan"]) == 0

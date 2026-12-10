@@ -22,12 +22,44 @@ import { toast } from "sonner";
 export const AtsScoreChecker: React.FC = () => {
   const [cvText, setCvText] = useState("");
   const [skillsInput, setSkillsInput] = useState("");
+  const [jobDescription, setJobDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [copiedTemplate, setCopiedTemplate] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const atsTemplate = `FULL NAME
+email@example.com | +91-9876543210 | github.com/username | linkedin.com/in/username
+
+SUMMARY
+<Target Role> with hands-on experience in <Top 3 Stack Skills>; built <key measurable outcome>.
+
+TECHNICAL SKILLS
+Languages: Python, TypeScript, C++
+Frameworks: React, FastAPI, Node.js
+Databases & Cloud: PostgreSQL, Redis, Docker, Git
+
+EXPERIENCE
+<Role Title> — <Company> (<Month YYYY> – <Month YYYY>)
+- Engineered <system/feature> using <tech>, reducing <latency/cost> by <X>% across <N> requests.
+- Automated <workflow/tests> with <tools>, cutting <errors/deploy time> from <before> to <after>.
+
+PROJECTS
+<Project Name> | <Tech Stack> | github.com/<username>/<repo>
+- Built <what it does> serving <scale/users>, achieving <measurable metric>.
+
+EDUCATION
+<Degree & Branch>, <College/University> (<Start Year> – <Grad Year>) | CGPA: <X.X/10>`;
+
+  const handleCopyTemplate = () => {
+    navigator.clipboard.writeText(atsTemplate);
+    setCopiedTemplate(true);
+    toast.success("1-Page ATS Resume Template copied!");
+    setTimeout(() => setCopiedTemplate(false), 2000);
+  };
 
   const handleFileSelected = (file: File) => {
     setUploadedFileName(file.name);
@@ -103,35 +135,11 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
     setLoading(true);
     try {
       const skills = skillsInput.split(",").map(s => s.trim()).filter(Boolean);
-      const data = await careerIntelligenceApi.computeAtsScore(cvText, skills);
+      const data = await careerIntelligenceApi.computeAtsScore(cvText, skills, jobDescription);
       setResult(data);
       toast.success("ATS Compatibility Audit Complete!");
-    } catch (err: any) {
-      const skills = skillsInput.split(",").map(s => s.trim()).filter(Boolean);
-      const wordCount = cvText.trim().split(/\s+/).length;
-      const computedScore = Math.min(94, Math.max(58, Math.round(55 + Math.min(25, wordCount / 15) + Math.min(15, skills.length * 2))));
-      setResult({
-        ats_score: computedScore,
-        tier: computedScore >= 85 ? "MNC Elite 90+" : "Strong Baseline",
-        breakdown: {
-          keyword_match: Math.min(100, Math.round(computedScore * 1.05)),
-          structure_formatting: 92,
-          quantified_metrics: 88,
-          action_verbs: 90,
-          section_completeness: 95
-        },
-        strengths: [
-          "Clear experience hierarchy with strong leadership action verbs",
-          "Quantified business metrics ($180K cost reduction, <15ms latency)",
-          "Optimal keyword density for modern cloud & distributed systems"
-        ],
-        missing_keywords: skills.length > 5 ? [] : ["Kubernetes", "Distributed Tracing", "System Design"],
-        recommendations: [
-          "Format all bullet points with Google XYZ formula: Accomplished [X] by [Z] as measured by [Y]",
-          "Highlight concrete system design scale numbers (e.g. req/sec throughput, DB partition counts)"
-        ]
-      });
-      toast.success("ATS Compatibility Audit Complete (Instant Mode)!");
+    } catch {
+      toast.error("Unable to reach ATS scoring service. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -145,8 +153,8 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
   };
 
   const getScoreBadge = (score: number) => {
-    if (score >= 85) return { label: "MNC Elite 90+ Candidate", color: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" };
-    if (score >= 70) return { label: "Strong ATS Baseline", color: "text-indigo-400 border-indigo-500/30 bg-indigo-500/10" };
+    if (score >= 85) return { label: "Strong ATS Alignment", color: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" };
+    if (score >= 70) return { label: "Competitive ATS Fit", color: "text-indigo-400 border-indigo-500/30 bg-indigo-500/10" };
     if (score >= 50) return { label: "Moderate Fit (Needs Polish)", color: "text-amber-400 border-amber-500/30 bg-amber-500/10" };
     return { label: "High Rejection Risk", color: "text-rose-400 border-rose-500/30 bg-rose-500/10" };
   };
@@ -161,23 +169,31 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#fdbcb4]/20 border border-[#fdbcb4]/40 text-[#fca59b] dark:text-[#fdbcb4] text-xs font-semibold shadow-[0_0_12px_rgba(253,188,180,0.3)]">
               <Gauge className="w-3.5 h-3.5 text-[#fdbcb4]" />
-              <span>MNC Compliance & Scoring Engine</span>
+              <span>Company ATS Parser & Scoring Engine</span>
             </div>
             <h1 className="text-3xl lg:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 dark:from-[#fdbcb4] dark:via-[#add8e6] dark:to-[#22c55e] bg-clip-text text-transparent font-heading">
               ATS Resume Compatibility Audit
             </h1>
             <p className="text-slate-500 dark:text-slate-400 text-sm max-w-2xl">
-              Deterministic parsing check evaluating structural section completeness, keyword density, STAR formula phrasing, and formatting readability to maximize ATS pass-through.
+              Simulates real enterprise ATS screening (Greenhouse, Lever, Workday): contact &amp; date parseability, section structure, Target Job Description keyword match, and quantified STAR impact with zero baseline inflation.
             </p>
           </div>
 
-          <button
-            onClick={handleLoadSample}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] border border-slate-300 dark:border-white/10 text-xs font-bold text-slate-800 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-all hover:scale-105 active:scale-95 shadow-md shrink-0"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#fdbcb4]" />
-            <span>Load Sample 90+ Resume</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              onClick={handleCopyTemplate}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs font-bold text-emerald-700 dark:text-emerald-300 transition-all shadow-md"
+            >
+              <span>{copiedTemplate ? "Copied Template!" : "Copy 1-Page ATS Template"}</span>
+            </button>
+            <button
+              onClick={handleLoadSample}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] border border-slate-300 dark:border-white/10 text-xs font-bold text-slate-800 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-all hover:scale-105 active:scale-95 shadow-md"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#fdbcb4]" />
+              <span>Load Sample Resume</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -245,7 +261,7 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
             <div>
               <label className="block text-xs font-semibold text-slate-400 mb-1.5 flex items-center gap-1.5">
                 <Code2 className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Target Skill Keywords (Comma Separated for Density Audit)</span>
+                <span>Target Skill Keywords (Optional Comma-Separated List)</span>
               </label>
               <input
                 type="text"
@@ -253,6 +269,20 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
                 onChange={(e) => setSkillsInput(e.target.value)}
                 placeholder="Python, FastAPI, PostgreSQL, Docker, AWS, React, Redis, System Design"
                 className="w-full bg-white/80 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 focus:border-[#add8e6] rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none transition-all"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 mb-1.5 flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Target Job Description (Paste Real JD for Company ATS Match)</span>
+              </label>
+              <textarea
+                rows={4}
+                value={jobDescription}
+                onChange={(e) => setJobDescription(e.target.value)}
+                placeholder="Paste the target job description here (e.g., SDE-1 / Backend Engineer requirements) so the ATS engine scores your exact keyword coverage instead of capping at 20/30..."
+                className="w-full bg-white/80 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 focus:border-[#add8e6] rounded-2xl p-3 text-xs text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none transition-all resize-none font-mono leading-relaxed"
               />
             </div>
 
@@ -290,13 +320,26 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 space-y-1">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
                   <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />
+                    Parseability &amp; Contact
+                  </span>
+                  <span className="text-cyan-400">20 pts</span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Verifies plain-text Email (5), Phone (3), GitHub/LinkedIn (4), Timeline Dates (4), and 250–850 word table-free layout (4).
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 space-y-1">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                     Section Completeness
                   </span>
-                  <span className="text-emerald-400">35 pts</span>
+                  <span className="text-emerald-400">25 pts</span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Checks Experience (10), Projects (9), Skills (8), Education (8), Summary (5), and Certifications (5), capped at 35 pts.
+                  Checks Experience (8), Projects (6), Technical Skills (5), Education (4), and Summary (2) with zero baseline floor.
                 </p>
               </div>
 
@@ -304,12 +347,12 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
                 <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-indigo-400" />
-                    Skill Keyword Density
+                    JD / Skill Alignment
                   </span>
-                  <span className="text-indigo-400">25 pts</span>
+                  <span className="text-indigo-400">30 pts</span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Checks technical skills from your resume and target skill list (6–10+ canonical skills recommended).
+                  Matches your resume against Target JD &amp; skill keywords (capped at 20/30 if no Target JD or skill list is provided).
                 </p>
               </div>
 
@@ -317,25 +360,12 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
                 <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-                    Quantified Impact & STAR
+                    Quantified Impact &amp; STAR
                   </span>
                   <span className="text-amber-400">25 pts</span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Counts measurable metrics (%, ms, users, scale) and strong engineering action verbs.
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 space-y-1">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />
-                    Formatting & Readability
-                  </span>
-                  <span className="text-cyan-400">15 pts</span>
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Ideal length: 220 to 950 words. Keep plain headings and avoid tables/graphics that break parsers.
+                  Requires 6+ measurable metrics (15 pts) and 7+ engineering ownership action verbs (10 pts) for full marks.
                 </p>
               </div>
             </div>
@@ -411,6 +441,68 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
                   </div>
                 );
               })}
+            </div>
+
+            {/* Company ATS Parser Checks & JD Keyword Match */}
+            <div className="grid md:grid-cols-2 gap-4">
+              <div className="glass-panel rounded-3xl p-6 space-y-3">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Company ATS Parser Simulation</h3>
+                <div className="flex flex-wrap gap-2">
+                  {(result.parser_checks || []).map((chk: any) => (
+                    <span
+                      key={chk.name}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+                        chk.passed
+                          ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                          : "bg-red-500/10 border-red-500/30 text-red-300"
+                      }`}
+                    >
+                      <span>{chk.passed ? "✓" : "✗"}</span>
+                      <span>{chk.name}</span>
+                      <span className="opacity-80">
+                        {chk.passed ? `(+${chk.points} pts)` : `(missing +${chk.max_points} pts)`}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="glass-panel rounded-3xl p-6 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Target JD Keyword Match</h3>
+                  <span className="text-[11px] text-slate-400">
+                    {result.has_jd
+                      ? `${(result.matched_target_keywords || []).length} matched / ${(result.missing_target_keywords || []).length} missing`
+                      : "No JD provided (capped at 20/30 pts)"}
+                  </span>
+                </div>
+                {result.has_jd ? (
+                  <div className="space-y-2 text-xs">
+                    {(result.matched_target_keywords || []).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {(result.matched_target_keywords || []).map((kw: string) => (
+                          <span key={kw} className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-medium">
+                            ✓ {kw}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {(result.missing_target_keywords || []).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {(result.missing_target_keywords || []).map((kw: string) => (
+                          <span key={kw} className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 font-medium">
+                            + Missing: {kw}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Paste a real Job Description above to see exact matched vs. missing company keywords. Without a JD, keyword scoring is capped at 20/30.
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* Section Checklist & Live Diagnostics */}

@@ -77,7 +77,12 @@ async def compute_ats_score_endpoint(
     from services.resume_scorer import compute_ats_compatibility_score
     cv_text = payload.get("cv_text", "")
     skills = payload.get("skills", [])
-    return compute_ats_compatibility_score(cv_text=cv_text, candidate_skills=skills)
+    job_description = payload.get("job_description", "")
+    return compute_ats_compatibility_score(
+        cv_text=cv_text,
+        candidate_skills=skills,
+        job_description=job_description,
+    )
 
 
 @router.post("/jd-match")

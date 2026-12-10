@@ -1154,10 +1154,11 @@ export const careerIntelligenceApi = {
   },
 
   // ─── NATIVE INTELLIGENCE CAPABILITIES (ATS, JD Matching & Developer Portfolio) ───
-  computeAtsScore: async (cvText: string, skills: string[] = []) => {
+  computeAtsScore: async (cvText: string, skills: string[] = [], jobDescription: string = "") => {
     const res = await client.post("/resume/ats-score", {
       cv_text: cvText,
-      skills
+      skills,
+      job_description: jobDescription,
     });
     return res.data;
   },
