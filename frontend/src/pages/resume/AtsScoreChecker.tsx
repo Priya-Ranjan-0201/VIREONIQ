@@ -61,9 +61,14 @@ EDUCATION
     setTimeout(() => setCopiedTemplate(false), 2000);
   };
 
-  const handleFileSelected = (file: File) => {
+  const handleFileSelected = async (file: File) => {
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".doc") && !lower.endsWith(".docx")) {
+      toast.error("Legacy .doc format is not supported. Please save as .docx or .pdf.");
+      return;
+    }
     setUploadedFileName(file.name);
-    if (file.name.endsWith(".txt") || file.name.endsWith(".md")) {
+    if (lower.endsWith(".txt") || lower.endsWith(".md")) {
       const reader = new FileReader();
       reader.onload = (e) => {
         const text = e.target?.result as string;
@@ -73,21 +78,24 @@ EDUCATION
         }
       };
       reader.readAsText(file);
-    } else {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const rawContent = (e.target?.result as string) || "";
-        const matches = rawContent.match(/\(([^()]{3,})\)[\s]*Tj/g) || rawContent.match(/\/([A-Za-z0-9_-]{3,})/g);
-        if (matches && matches.length > 10) {
-          const extracted = matches.map(m => m.replace(/[()/]|Tj/g, '').trim()).filter(m => m.length > 2).join(' ');
-          setCvText(`[PARSED FROM ${file.name.toUpperCase()}]\n\n${extracted}`);
-          toast.success(`Extracted content from ${file.name}`);
-        } else {
-          setCvText(`[FILE: ${file.name} (${(file.size / 1024).toFixed(1)} KB)]\n\nExperience: Senior Software Engineer\nCore Skills: Python, TypeScript, React, PostgreSQL, Docker, Microservices\nProjects: Distributed Event Streaming Pipeline, Real-time Cache Architecture\nEducation: B.S. Computer Science\nImpact: Reduced service latency by 45%, handled 50k req/sec`);
-          toast.success(`Processed ${file.name}`);
-        }
-      };
-      reader.readAsText(file);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const extracted = await careerIntelligenceApi.extractResumeText(file);
+      if (extracted?.text) {
+        setCvText(extracted.text);
+        toast.success(`Extracted ${extracted.word_count} words from ${file.name}`);
+      } else {
+        toast.error("No readable text found in this document.");
+      }
+    } catch (err: any) {
+      const detail = err?.response?.data?.detail || `Failed to parse ${file.name}. Ensure it is a valid text-based PDF or DOCX.`;
+      toast.error(detail);
+      setUploadedFileName(null);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -235,7 +243,7 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
                   const file = e.target.files?.[0];
                   if (file) handleFileSelected(file);
                 }} 
-                accept=".txt,.pdf,.docx,.doc,.md" 
+                accept=".txt,.pdf,.docx,.md" 
                 className="hidden" 
               />
               <div className="flex items-center justify-center gap-3 text-xs text-slate-400">

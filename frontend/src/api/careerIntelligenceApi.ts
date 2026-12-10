@@ -1154,6 +1154,15 @@ export const careerIntelligenceApi = {
   },
 
   // ─── NATIVE INTELLIGENCE CAPABILITIES (ATS, JD Matching & Developer Portfolio) ───
+  extractResumeText: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await client.post('/resume/extract-text', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data as { filename: string; text: string; word_count: number };
+  },
+
   computeAtsScore: async (cvText: string, skills: string[] = [], jobDescription: string = "") => {
     const res = await client.post("/resume/ats-score", {
       cv_text: cvText,

@@ -69,3 +69,25 @@ def test_strong_resume_reaches_high_score_with_minimal_action_items() -> None:
     assert res["metrics_found"] >= 6
     assert res["action_verbs_found"] >= 7
     assert len(res["action_plan"]) == 0
+
+
+def test_docx_parse_extracts_real_words_not_zip_xml_metadata() -> None:
+    import io
+    import docx
+    from services.resume_parser import parse_document_isolated
+
+    doc = docx.Document()
+    doc.add_paragraph("Priya Ranjan | priya@example.com | +91-9876543210")
+    doc.add_paragraph("Experience: Engineered FastAPI APIs reducing latency by 40%.")
+    buf = io.BytesIO()
+    doc.save(buf)
+    raw_bytes = buf.getvalue()
+
+    extracted = parse_document_isolated(
+        raw_bytes,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    assert "Priya Ranjan" in extracted
+    assert "FastAPI" in extracted
+    assert "_rels" not in extracted
+    assert "fontTable" not in extracted

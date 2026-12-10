@@ -66,6 +66,54 @@ async def delete_resume(
 
 # ─── ATS SCORING, JD MATCHING & SECTION REWRITER ───
 
+@router.post("/extract-text")
+@limiter.limit("20/minute")
+async def extract_resume_text_endpoint(
+    request: Request,
+    file: UploadFile = File(...),
+    current_user: User = Depends(deps.get_current_active_user),
+):
+    """
+    Extract plain text from an uploaded PDF, DOCX, TXT, or MD resume using the isolated server-side parser.
+    """
+    from services import resume_parser
+    from core.storage import scan_bytes_for_malware
+
+    filename = (file.filename or "").lower()
+    if filename.endswith(".txt") or filename.endswith(".md"):
+        raw = await file.read(resume_service.MAX_FILE_SIZE + 1)
+        if len(raw) > resume_service.MAX_FILE_SIZE:
+            raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="File size exceeds the 5MB limit.")
+        extracted = resume_parser.strip_hidden_text(raw.decode("utf-8", errors="replace")).strip()
+        return {"filename": file.filename, "text": extracted, "word_count": len(extracted.split())}
+
+    file_bytes, detected_mime = await resume_service.read_and_validate_file_stream(file)
+    try:
+        scan_bytes_for_malware(file_bytes)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"File rejected by malware scanner: {exc}")
+
+    try:
+        extracted = resume_parser.parse_document_isolated(file_bytes, detected_mime)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except TimeoutError as exc:
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc))
+
+    extracted = (extracted or "").strip()
+    if not extracted:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Could not extract readable text from this file. If it is a scanned image PDF, please paste the text or export a text-based PDF/DOCX.",
+        )
+
+    return {
+        "filename": file.filename,
+        "text": extracted,
+        "word_count": len(extracted.split()),
+    }
+
+
 @router.post("/ats-score")
 async def compute_ats_score_endpoint(
     payload: dict,
