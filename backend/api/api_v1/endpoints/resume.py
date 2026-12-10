@@ -126,10 +126,14 @@ async def compute_ats_score_endpoint(
     cv_text = payload.get("cv_text", "")
     skills = payload.get("skills", [])
     job_description = payload.get("job_description", "")
+    github_url = payload.get("github_url", "")
+    certificate_links = payload.get("certificate_links", "")
     return compute_ats_compatibility_score(
         cv_text=cv_text,
         candidate_skills=skills,
         job_description=job_description,
+        github_url=github_url,
+        certificate_links=certificate_links,
     )
 
 

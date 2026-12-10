@@ -324,6 +324,8 @@ def compute_ats_compatibility_score(
     cv_text: str,
     candidate_skills: Optional[List[str]] = None,
     job_description: Optional[str] = None,
+    github_url: Optional[str] = None,
+    certificate_links: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Company-grade ATS Compatibility & Parser Simulation (Greenhouse / Lever / Workday style).
@@ -639,6 +641,81 @@ def compute_ats_compatibility_score(
 
     mechanics_issues = _audit_resume_mechanics(cv_text)
 
+    # Build personalized, copy-ready ATS-friendly paragraphs & lines
+    ats_rewrites: List[Dict[str, str]] = []
+    top_skills = [_format_tech_label(s) for s in detected_skills[:6]]
+    top_stack_str = ", ".join(top_skills) if top_skills else "Python, FastAPI, React, PostgreSQL, Docker"
+    gh_clean = (github_url or "").strip()
+    if not gh_clean:
+        gh_match = re.search(r"https?://github\.com/[^\s|,;)]+|github\.com/[^\s|,;)]+", cv_text, re.I)
+        gh_clean = gh_match.group(0) if gh_match else ""
+
+    cert_list = [c.strip() for c in re.split(r"[\n,]+", certificate_links or "") if c.strip()]
+
+    # 1. Personalized ATS Summary Paragraph
+    summary_role = "Software Engineer"
+    if any(k in text_lower for k in ["machine learning", "pytorch", "scikit-learn", "nlp", "generative ai"]):
+        summary_role = "Full-Stack & AI/ML Software Engineer"
+    elif any(k in text_lower for k in ["react", "typescript", "node.js", "fastapi"]):
+        summary_role = "Full-Stack Software Engineer"
+
+    gh_suffix = f" Portfolio & code samples: {gh_clean}." if gh_clean else ""
+    summary_text = (
+        f"SUMMARY\n"
+        f"{summary_role} with hands-on experience in {top_stack_str}. "
+        f"Engineered production-grade web applications and APIs with automated testing, "
+        f"clean architecture, and measurable performance improvements.{gh_suffix}"
+    )
+    ats_rewrites.append({
+        "section": "Professional Summary (Ready to Paste)",
+        "reason": "Missing Summary costs +2 pts and weakens the 6-second recruiter scan." if not has_summary else "Refined role-targeted Summary anchored on your detected stack.",
+        "original": "Not present in CV" if not has_summary else "Existing Summary section",
+        "rewritten": summary_text,
+    })
+
+    # 2. Rewrite long unbulleted lines (> 190 chars) or multi-pipe lines (| >= 3)
+    raw_lines = [ln.strip() for ln in cv_text.splitlines() if ln.strip()]
+    for ln in raw_lines:
+        if ln.count("|") >= 3:
+            parts = [p.strip() for p in ln.split("|") if p.strip() and p.strip().lower() not in {"certificate", "g", "link"}]
+            title_part = parts[0] if parts else "Certification / Role"
+            org_part = parts[1] if len(parts) > 1 else "Issuing Organization"
+            extra_part = f" ({parts[2]})" if len(parts) > 2 else ""
+            cert_ref = f" — Verify: {cert_list[0]}" if cert_list else (f" — Code/Proof: {gh_clean}" if gh_clean else " — Verify: <Paste Certificate or GitHub URL>")
+            ats_rewrites.append({
+                "section": "Single-Column Certification / Header Fix",
+                "reason": "3+ '|' columns get scrambled by Workday/Taleo parsers. Converted into a clean 1-line ATS format.",
+                "original": ln,
+                "rewritten": f"- {title_part} — {org_part}{extra_part}{cert_ref}",
+            })
+            break
+
+    long_lines = [ln for ln in raw_lines if len(ln) > 190 and not ln.startswith(("-", "•", "*"))]
+    for ln in long_lines[:2]:
+        clauses = [c.strip(" .;-") for c in re.split(r"[.;]\s+", ln) if len(c.strip()) > 20]
+        if len(clauses) >= 2:
+            bullets = "\n".join(f"- {c[0].upper() + c[1:]}." for c in clauses[:3])
+        else:
+            bullets = f"- {ln[:140].rstrip()} [Add metric: e.g., reducing latency by X% / serving N+ users]."
+        ats_rewrites.append({
+            "section": "Dense Paragraph -> Scannable ATS Bullets",
+            "reason": "Paragraphs over 190 chars hurt 6-second readability. Split into crisp single-thought bullets with metrics.",
+            "original": ln[:220] + ("..." if len(ln) > 220 else ""),
+            "rewritten": bullets,
+        })
+
+    # 3. GitHub & Certificate Verification Block (when provided or missing)
+    if cert_list or gh_clean:
+        cert_lines = [f"- Verified Credential ({idx + 1}): {url}" for idx, url in enumerate(cert_list)]
+        if gh_clean:
+            cert_lines.append(f"- Verified Engineering Portfolio & Repositories: {gh_clean}")
+        ats_rewrites.append({
+            "section": "Verified Links & Credentials Block",
+            "reason": "Plain-text URLs let recruiters and ATS parsers verify your projects and certificates in 1 click.",
+            "original": "Provided GitHub / Certificate verification links",
+            "rewritten": "VERIFIED LINKS & CREDENTIALS\n" + "\n".join(cert_lines),
+        })
+
     if total_score >= 85 and not mechanics_issues:
         hr_verdict = "Strong Shortlist Readiness"
     elif total_score >= 70:
@@ -696,6 +773,7 @@ def compute_ats_compatibility_score(
         "recommendations": recs,
         "action_plan": action_plan,
         "executive_review": executive_review,
+        "ats_rewrites": ats_rewrites,
         "score_basis": (
             "Heuristic company-ATS estimate out of 100 (no baseline floor): "
             "Parseability & Contact (20 pts), Section Completeness (25 pts), "

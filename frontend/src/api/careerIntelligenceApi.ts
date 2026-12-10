@@ -1163,11 +1163,19 @@ export const careerIntelligenceApi = {
     return res.data as { filename: string; text: string; word_count: number };
   },
 
-  computeAtsScore: async (cvText: string, skills: string[] = [], jobDescription: string = "") => {
+  computeAtsScore: async (
+    cvText: string,
+    skills: string[] = [],
+    jobDescription: string = "",
+    githubUrl: string = "",
+    certificateLinks: string = ""
+  ) => {
     const res = await client.post("/resume/ats-score", {
       cv_text: cvText,
       skills,
       job_description: jobDescription,
+      github_url: githubUrl,
+      certificate_links: certificateLinks,
     });
     return res.data;
   },

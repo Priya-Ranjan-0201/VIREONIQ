@@ -24,9 +24,12 @@ export const AtsScoreChecker: React.FC = () => {
   const [cvText, setCvText] = useState("");
   const [skillsInput, setSkillsInput] = useState("");
   const [jobDescription, setJobDescription] = useState("");
+  const [githubUrl, setGithubUrl] = useState("");
+  const [certificateLinks, setCertificateLinks] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [copiedRewriteIdx, setCopiedRewriteIdx] = useState<number | null>(null);
   const [copiedTemplate, setCopiedTemplate] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
@@ -144,7 +147,7 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
     setLoading(true);
     try {
       const skills = skillsInput.split(",").map(s => s.trim()).filter(Boolean);
-      const data = await careerIntelligenceApi.computeAtsScore(cvText, skills, jobDescription);
+      const data = await careerIntelligenceApi.computeAtsScore(cvText, skills, jobDescription, githubUrl, certificateLinks);
       setResult(data);
       toast.success("ATS Compatibility Audit Complete!");
     } catch {
@@ -293,6 +296,33 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
                 placeholder="Paste the target job description here (e.g., SDE-1 / Backend Engineer requirements) so the ATS engine scores your exact keyword coverage instead of capping at 20/30..."
                 className="w-full bg-white/80 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 focus:border-[#add8e6] rounded-2xl p-3 text-xs text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none transition-all resize-none font-mono leading-relaxed"
               />
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 mb-1.5">
+                  <span>GitHub Profile / Project Repo URL (Optional)</span>
+                </label>
+                <input
+                  type="url"
+                  value={githubUrl}
+                  onChange={(e) => setGithubUrl(e.target.value)}
+                  placeholder="https://github.com/username/project-repo"
+                  className="w-full bg-white/80 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 focus:border-[#add8e6] rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none transition-all"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 mb-1.5">
+                  <span>Certificate Verification Link(s) (Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={certificateLinks}
+                  onChange={(e) => setCertificateLinks(e.target.value)}
+                  placeholder="https://coursera.org/verify/... , https://github.com/..."
+                  className="w-full bg-white/80 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 focus:border-[#add8e6] rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none transition-all"
+                />
+              </div>
             </div>
 
             <div className="pt-2 flex justify-end">
@@ -652,6 +682,70 @@ Cloud & DevOps: AWS, Docker, Kubernetes, Terraform, CI/CD GitHub Actions`;
                       <span>Clean mechanics: No common misspellings, comma spacing errors, table-alignment issues, or passive first-person phrasing detected.</span>
                     </div>
                   )}
+                </div>
+              </div>
+            )}
+
+            {/* Personalized ATS-Friendly Line & Paragraph Rewrites */}
+            {result.ats_rewrites && result.ats_rewrites.length > 0 && (
+              <div className="glass-panel rounded-3xl p-6 md:p-8 backdrop-blur-xl shadow-2xl space-y-4 border border-emerald-500/20">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 font-heading">
+                      <Sparkles className="w-5 h-5 text-emerald-400" />
+                      <span>ATS-Friendly Line &amp; Paragraph Rewrites (Ready to Paste)</span>
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Tailored directly from your CV, detected stack, GitHub, and certificate links. Copy any block below straight into your resume.
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
+                    {result.ats_rewrites.length} Custom Rewrites
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {result.ats_rewrites.map((rw: any, idx: number) => (
+                    <div key={idx} className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h4 className="font-bold text-white text-sm">{rw.section}</h4>
+                          <p className="text-slate-400 mt-0.5">{rw.reason}</p>
+                        </div>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(rw.rewritten);
+                            setCopiedRewriteIdx(idx);
+                            toast.success("ATS rewrite copied!");
+                            setTimeout(() => setCopiedRewriteIdx(null), 2000);
+                          }}
+                          className="flex items-center gap-1 text-[11px] text-emerald-300 hover:text-white px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 shrink-0"
+                        >
+                          {copiedRewriteIdx === idx ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copy Rewrite</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      {rw.original && (
+                        <div className="p-2.5 rounded-xl bg-rose-500/5 border border-rose-500/15 text-[11px] text-rose-200/80 font-mono break-words">
+                          <span className="font-bold text-rose-300">Original: </span>{rw.original}
+                        </div>
+                      )}
+
+                      <pre className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-xs text-emerald-200 font-mono whitespace-pre-wrap leading-relaxed">
+                        {rw.rewritten}
+                      </pre>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

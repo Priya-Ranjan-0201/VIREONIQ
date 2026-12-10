@@ -110,3 +110,22 @@ def test_senior_hr_mechanics_audit_flags_spelling_commas_and_tone() -> None:
     assert "Executive Tone" in cats
     assert "Passive Phrasing" in cats
     assert "Date Alignment" in cats
+
+
+def test_ats_rewrites_include_github_and_certificate_links() -> None:
+    cv = (
+        "Priya Ranjan | priya@example.com | +91-9876543210\n"
+        "Experience: Engineered FastAPI and PostgreSQL services (May 2024 - Aug 2024).\n"
+        "DevOps Fundamentals | Lovely Professional University | Certificate | G\n"
+        "Education: B.Tech CS (2021 - 2025)\n"
+    )
+    res = compute_ats_compatibility_score(
+        cv_text=cv,
+        github_url="https://github.com/Priya-Ranjan-0201/VIREONIQ",
+        certificate_links="https://coursera.org/verify/ABC123",
+    )
+    rewrites = res["ats_rewrites"]
+    assert len(rewrites) >= 3
+    joined = "\n".join(r["rewritten"] for r in rewrites)
+    assert "https://github.com/Priya-Ranjan-0201/VIREONIQ" in joined
+    assert "https://coursera.org/verify/ABC123" in joined
